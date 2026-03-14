@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ImmoVerwalt</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+  :root {
+    --primary: #1B4F72;
+    --primary-dark: #102C40;
+    --primary-light: #2471A3;
+    --teal: #2A7F6F;
+    --teal-light: #E8F5F1;
+    --amber: #C17817;
+    --amber-light: #FFF4E0;
+    --warm: #F5EDE3;
+    --cream: #FDFBF7;
+    --success: #2E7D32;
+    --success-bg: #E8F5E9;
+    --error: #B71C1C;
+    --error-bg: #FFEBEE;
+    --bg: #F6F2EC;
+    --card: #FFFFFF;
+    --text: #1A1A2E;
+    --text-2: #4A4A5A;
+    --text-3: #7A7A8A;
+    --border: #E8E0D6;
+    --s1: 8px; --s2: 16px; --s3: 24px; --s4: 32px; --s5: 40px;
+    --r-sm: 8px; --r-md: 12px; --r-lg: 16px; --r-xl: 24px;
+    --shadow: 0 2px 8px rgba(26,26,46,0.06);
+    --shadow-lg: 0 8px 32px rgba(26,26,46,0.1);
+    --sidebar-w: 260px;
+  }
+
+  body {
+    font-family: 'Inter', system-ui, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    font-size: 16px; line-height: 1.5; font-weight: 500;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .app { display: flex; min-height: 100vh; }
+
+  /* SIDEBAR */
+  .sidebar {
+    width: var(--sidebar-w); background: var(--primary-dark);
+    display: flex; flex-direction: column;
+    position: fixed; top: 0; left: 0; bottom: 0; z-index: 100;
+  }
+  .sidebar-brand {
+    padding: var(--s4) var(--s3);
+    border-bottom: 1px solid rgba(255,255,255,0.08);
+  }
+  .logo { display: flex; align-items: center; gap: 12px; }
+  .logo-mark {
+    width: 40px; height: 40px; background: var(--teal);
+    border-radius: 10px; display: flex; align-items: center; justify-content: center;
+    position: relative; overflow: hidden;
+  }
+  .logo-mark::before {
+    content: ''; position: absolute; top: -4px; left: -4px;
+    width: 28px; height: 28px; border: 3px solid rgba(255,255,255,0.8);
+    border-radius: 4px; transform: rotate(12deg);
+  }
+  .logo-mark::after {
+    content: ''; position: absolute; bottom: 4px; right: 6px;
+    width: 14px; height: 14px; border: 2px solid rgba(255,255,255,0.5);
+    border-radius: 2px; transform: rotate(-6deg);
+  }
+  .logo-text h1 { color: #fff; font-size: 20px; font-weight: 700; letter-spacing: -0.5px; line-height: 1.2; }
+  .logo-text span { font-size: 11px; color: rgba(255,255,255,0.4); letter-spacing: 1px; text-transform: uppercase; }
+
+  .sidebar-nav { padding: var(--s3) 0; flex: 1; }
+  .nav-group { padding: 0 var(--s2); margin-bottom: var(--s3); }
+  .nav-label { font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 1.2px; color: rgba(255,255,255,0.3); padding: 0 12px; margin-bottom: 6px; }
+  .nav-item {
+    display: flex; align-items: center; gap: 12px;
+    padding: 11px 12px; border-radius: var(--r-md);
+    color: rgba(255,255,255,0.6); text-decoration: none;
+    font-size: 14px; font-weight: 500; cursor: pointer;
+    transition: all 0.15s; position: relative;
+  }
+  .nav-item:hover { background: rgba(255,255,255,0.06); color: rgba(255,255,255,0.9); }
+  .nav-item.active { background: rgba(42,127,111,0.2); color: #fff; }
+  .nav-item.active::before {
+    content: ''; position: absolute; left: -16px; top: 8px; bottom: 8px;
+    width: 3px; background: var(--teal); border-radius: 0 3px 3px 0;
+  }
+  .nav-icon { width: 20px; height: 20px; flex-shrink: 0; opacity: 0.6; }
+  .nav-item.active .nav-icon { opacity: 1; }
+  .nav-badge { margin-left: auto; background: var(--teal); color: #fff; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 10px; }
+
+  .sidebar-footer { padding: var(--s2) var(--s3); border-top: 1px solid rgba(255,255,255,0.08); }
+  .sidebar-user { display: flex; align-items: center; gap: 12px; padding: var(--s1); border-radius: var(--r-md); cursor: pointer; }
+  .sidebar-user:hover { background: rgba(255,255,255,0.06); }
+  .sidebar-avatar {
+    width: 38px; height: 38px;
+    background: linear-gradient(135deg, var(--teal), var(--primary-light));
+    border-radius: 50%; display: flex; align-items: center; justify-content: center;
+    color: #fff; font-size: 14px; font-weight: 600;
+  }
+  .sidebar-user-name { color: #fff; font-size: 14px; font-weight: 600; }
+  .sidebar-user-role { color: rgba(255,255,255,0.4); font-size: 12px; }
+
+  /* MAIN */
+  .main { margin-left: var(--sidebar-w); flex: 1; }
+
+  /* HEADER */
+  .header {
+    background: var(--cream); border-bottom: 1px solid var(--border);
+    padding: var(--s2) var(--s4);
+    display: flex; justify-content: space-between; align-items: center;
+    position: sticky; top: 0; z-index: 50;
+  }
+  .search {
+    display: flex; align-items: center; gap: var(--s1);
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 40px; padding: 10px 20px;
+    width: 380px; font-size: 14px; color: var(--text-3);
+  }
+  .header-btn {
+    width: 40px; height: 40px; display: flex; align-items: center; justify-content: center;
+    border-radius: 50%; cursor: pointer; background: none; border: none; position: relative;
+  }
+  .header-btn:hover { background: var(--warm); }
+  .badge-dot { position: absolute; top: 8px; right: 8px; width: 9px; height: 9px; background: var(--error); border-radius: 50%; border: 2px solid var(--cream); }
+
+  /* CONTENT */
+  .content { padding: var(--s4); max-width: 1100px; }
+
+  /* HERO */
+  .hero {
+    background: linear-gradient(135deg, var(--primary-dark) 0%, var(--primary) 60%, var(--primary-light) 100%);
+    border-radius: var(--r-xl); padding: var(--s5) var(--s4);
+    color: #fff; margin-bottom: var(--s4);
+    position: relative; overflow: hidden;
+  }
+  .hero::before { content: ''; position: absolute; top: -40px; right: -20px; width: 200px; height: 200px; background: rgba(42,127,111,0.2); border-radius: 50%; }
+  .hero::after { content: ''; position: absolute; bottom: -60px; right: 80px; width: 140px; height: 140px; background: rgba(42,127,111,0.12); border-radius: 50%; }
+  .hero-content { position: relative; z-index: 1; }
+  .hero h2 { font-family: 'Playfair Display', Georgia, serif; font-size: 30px; font-weight: 700; margin-bottom: 6px; }
+  .hero p { font-size: 16px; color: rgba(255,255,255,0.75); }
+  .hero-stats { display: flex; gap: var(--s4); margin-top: var(--s3); }
+  .hero-stat-value { font-size: 32px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.1; }
+  .hero-stat-label { font-size: 13px; color: rgba(255,255,255,0.55); margin-top: 2px; }
+  .hero-divider { width: 1px; background: rgba(255,255,255,0.15); align-self: stretch; }
+
+  /* ALERTS */
+  .alerts { margin-bottom: var(--s4); display: flex; flex-direction: column; gap: 10px; }
+  .alert {
+    display: flex; align-items: center; gap: var(--s2);
+    padding: var(--s2) var(--s3); background: var(--card);
+    border-radius: var(--r-lg); box-shadow: var(--shadow);
+    cursor: pointer; transition: all 0.2s;
+  }
+  .alert:hover { box-shadow: var(--shadow-lg); transform: translateY(-1px); }
+  .alert--warn { border-left: 4px solid var(--amber); }
+  .alert--error { border-left: 4px solid var(--error); }
+  .alert-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+  .alert-dot--warn { background: var(--amber); }
+  .alert-dot--error { background: var(--error); }
+  .alert-body { flex: 1; }
+  .alert-title { font-size: 15px; font-weight: 600; }
+  .alert-desc { font-size: 13px; color: var(--text-2); margin-top: 2px; }
+  .alert-link { font-size: 14px; font-weight: 600; color: var(--teal); padding: var(--s1) var(--s2); border-radius: var(--r-md); text-decoration: none; white-space: nowrap; }
+  .alert-link:hover { background: var(--teal-light); }
+
+  /* QUICK ACTIONS */
+  .quick-actions { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--s2); margin-bottom: var(--s4); }
+  .qa-btn {
+    background: var(--card); border: 1.5px solid var(--border);
+    border-radius: var(--r-lg); padding: var(--s3) var(--s2);
+    display: flex; flex-direction: column; align-items: center;
+    gap: var(--s1); cursor: pointer; transition: all 0.2s; text-align: center;
+  }
+  .qa-btn:hover { border-color: var(--teal); background: var(--teal-light); transform: translateY(-2px); box-shadow: var(--shadow); }
+  .qa-icon {
+    width: 48px; height: 48px; background: var(--warm);
+    border-radius: var(--r-md); display: flex; align-items: center; justify-content: center;
+  }
+  .qa-btn:hover .qa-icon { background: #C8E6DC; }
+  .qa-label { font-size: 14px; font-weight: 600; }
+  .qa-sub { font-size: 12px; color: var(--text-3); }
+
+  /* GRID */
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s3); }
+
+  /* CARD */
+  .card { background: var(--card); border-radius: var(--r-lg); box-shadow: var(--shadow); overflow: hidden; }
+  .card-header { display: flex; justify-content: space-between; align-items: center; padding: var(--s3) var(--s3) var(--s2); }
+  .card-title { font-size: 17px; font-weight: 600; }
+  .card-link { font-size: 13px; color: var(--teal); font-weight: 500; text-decoration: none; }
+  .card-link:hover { text-decoration: underline; }
+
+  /* PROPERTY */
+  .prop {
+    display: flex; align-items: center; gap: var(--s2);
+    padding: 14px var(--s3); border-top: 1px solid var(--border);
+    cursor: pointer; transition: background 0.15s;
+  }
+  .prop:hover { background: var(--cream); }
+  .prop-thumb {
+    width: 52px; height: 52px; background: var(--warm);
+    border-radius: var(--r-md); display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0; position: relative; overflow: hidden;
+  }
+  .prop-thumb::before {
+    content: ''; position: absolute; bottom: 6px; left: 50%; transform: translateX(-50%);
+    width: 30px; height: 22px; border: 2.5px solid var(--primary);
+    border-bottom: none; border-radius: 3px 3px 0 0;
+  }
+  .prop-thumb::after {
+    content: ''; position: absolute; bottom: 6px; left: 50%; transform: translateX(-50%);
+    width: 10px; height: 12px; border: 2px solid var(--primary); border-radius: 1px;
+  }
+  .prop-info { flex: 1; }
+  .prop-name { font-size: 15px; font-weight: 600; }
+  .prop-addr { font-size: 13px; color: var(--text-3); }
+  .prop-right { text-align: right; flex-shrink: 0; }
+  .prop-rent { font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .prop-meta { font-size: 12px; color: var(--text-3); }
+  .status-pill { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; padding: 4px 12px; border-radius: 20px; margin-left: var(--s2); }
+  .status-pill--ok { background: var(--success-bg); color: var(--success); }
+  .status-pill--warn { background: var(--amber-light); color: var(--amber); }
+  .status-pill-dot { width: 6px; height: 6px; border-radius: 50%; }
+  .status-pill--ok .status-pill-dot { background: var(--success); }
+  .status-pill--warn .status-pill-dot { background: var(--amber); }
+
+  /* MINI CHART */
+  .chart-section { padding: 16px 24px 20px; }
+  .chart-label { font-size: 12px; color: var(--text-3); margin-bottom: 8px; }
+  .mini-chart { display: flex; align-items: flex-end; gap: 3px; height: 40px; }
+  .mini-bar { flex: 1; border-radius: 3px 3px 0 0; background: var(--teal); opacity: 0.2; }
+  .mini-bar:nth-child(n+9) { opacity: 0.5; }
+  .mini-bar:last-child { opacity: 1; }
+
+  /* TIMELINE */
+  .tl-item { display: flex; align-items: flex-start; gap: var(--s2); padding: 14px var(--s3); border-top: 1px solid var(--border); }
+  .tl-date { background: var(--primary); color: #fff; border-radius: var(--r-md); padding: 6px 10px; text-align: center; min-width: 50px; flex-shrink: 0; }
+  .tl-day { font-size: 18px; font-weight: 700; line-height: 1.2; }
+  .tl-month { font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px; opacity: 0.8; }
+  .tl-title { font-size: 15px; font-weight: 600; padding-top: 2px; }
+  .tl-sub { font-size: 13px; color: var(--text-3); }
+
+  /* MOBILE */
+  @media (max-width: 1024px) {
+    .sidebar { display: none; }
+    .main { margin-left: 0; }
+    .grid-2 { grid-template-columns: 1fr; }
+    .quick-actions { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 640px) {
+    .content { padding: var(--s2); }
+    .hero { padding: var(--s3); border-radius: var(--r-lg); }
+    .hero h2 { font-size: 24px; }
+    .hero-stat-value { font-size: 26px; }
+    .hero-stats { flex-wrap: wrap; gap: var(--s2); }
+    .hero-divider { display: none; }
+    .search { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <aside class="sidebar">
+    <div class="sidebar-brand">
+      <div class="logo">
+        <div class="logo-mark"></div>
+        <div class="logo-text">
+          <h1>ImmoVerwalt</h1>
+          <span>Verwaltung</span>
+        </div>
+      </div>
+    </div>
+    <nav class="sidebar-nav">
+      <div class="nav-group">
+        <div class="nav-label">Hauptmenü</div>
+        <a class="nav-item active">
+          <svg class="nav-icon" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+          Übersicht
+        </a>
+        <a class="nav-item">
+          <svg class="nav-icon" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+          Immobilien
+        </a>
+        <a class="nav-item">
+          <svg class="nav-icon" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4-4v2"/><circle cx="9" cy="7" r="4"/></svg>
+          Mieter
+          <span class="nav-badge">3</span>
+        </a>
+      </div>
+      <div class="nav-group">
+        <div class="nav-label">Verwaltung</div>
+        <a class="nav-item">
+          <svg class="nav-icon" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+          Dokumente
+        </a>
+        <a class="nav-item">
+          <svg class="nav-icon" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6"/></svg>
+          Finanzen
+        </a>
+        <a class="nav-item">
+          <svg class="nav-icon" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+          Kalender
+        </a>
+      </div>
+      <div class="nav-group">
+        <div class="nav-label">System</div>
+        <a class="nav-item">
+          <svg class="nav-icon" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>
+          Einstellungen
+        </a>
+      </div>
+    </nav>
+    <div class="sidebar-footer">
+      <div class="sidebar-user">
+        <div class="sidebar-avatar">RS</div>
+        <div>
+          <div class="sidebar-user-name">Renate Schmidt</div>
+          <div class="sidebar-user-role">Vermieterin</div>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <div class="main">
+    <header class="header">
+      <div class="search">
+        <svg width="16" height="16" fill="none" stroke="#7A7A8A" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        Mieter, Dokumente oder Adressen suchen...
+      </div>
+      <button class="header-btn">
+        <svg width="20" height="20" fill="none" stroke="#4A4A5A" stroke-width="2" viewBox="0 0 24 24"><path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 01-3.46 0"/></svg>
+        <span class="badge-dot"></span>
+      </button>
+    </header>
+
+    <div class="content">
+      <!-- HERO -->
+      <div class="hero">
+        <div class="hero-content">
+          <h2 style="font-family: 'Playfair Display', Georgia, serif;">Guten Morgen, Renate!</h2>
+          <p>Sie haben 3 anstehende Termine in den nächsten 30 Tagen.</p>
+          <div class="hero-stats">
+            <div>
+              <div class="hero-stat-value">4.050 &euro;</div>
+              <div class="hero-stat-label">Monatsmiete gesamt</div>
+            </div>
+            <div class="hero-divider"></div>
+            <div>
+              <div class="hero-stat-value">4</div>
+              <div class="hero-stat-label">Wohneinheiten</div>
+            </div>
+            <div class="hero-divider"></div>
+            <div>
+              <div class="hero-stat-value">100%</div>
+              <div class="hero-stat-label">Belegung</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ALERTS -->
+      <div class="alerts">
+        <div class="alert alert--warn">
+          <span class="alert-dot alert-dot--warn"></span>
+          <div class="alert-body">
+            <div class="alert-title">Mieterhöhung möglich</div>
+            <div class="alert-desc">Musterstraße 5, Whg. 2 – Herr Müller – seit 18 Monaten keine Anpassung</div>
+          </div>
+          <a class="alert-link">Prüfen &rarr;</a>
+        </div>
+        <div class="alert alert--error">
+          <span class="alert-dot alert-dot--error"></span>
+          <div class="alert-body">
+            <div class="alert-title">Vertrag läuft aus</div>
+            <div class="alert-desc">Gartenweg 12 – Frau Weber – noch 28 Tage</div>
+          </div>
+          <a class="alert-link">Details &rarr;</a>
+        </div>
+      </div>
+
+      <!-- QUICK ACTIONS -->
+      <div class="quick-actions">
+        <div class="qa-btn">
+          <div class="qa-icon">
+            <svg width="24" height="24" fill="none" stroke="#1B4F72" stroke-width="2" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><line x1="9" y1="15" x2="15" y2="15"/></svg>
+          </div>
+          <span class="qa-label">Dokument hochladen</span>
+          <span class="qa-sub">PDF, JPG oder PNG</span>
+        </div>
+        <div class="qa-btn">
+          <div class="qa-icon">
+            <svg width="24" height="24" fill="none" stroke="#1B4F72" stroke-width="2" viewBox="0 0 24 24"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6"/></svg>
+          </div>
+          <span class="qa-label">Finanzen einsehen</span>
+          <span class="qa-sub">Einnahmen & Ausgaben</span>
+        </div>
+        <div class="qa-btn">
+          <div class="qa-icon">
+            <svg width="24" height="24" fill="none" stroke="#1B4F72" stroke-width="2" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4-4v2"/><circle cx="9" cy="7" r="4"/><line x1="23" y1="11" x2="17" y2="11"/><line x1="20" y1="8" x2="20" y2="14"/></svg>
+          </div>
+          <span class="qa-label">Mieter hinzufügen</span>
+          <span class="qa-sub">Neuen Mieter anlegen</span>
+        </div>
+      </div>
+
+      <!-- TWO COLUMNS -->
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-header">
+            <h3 class="card-title">Meine Immobilien</h3>
+            <a class="card-link">Alle anzeigen &rarr;</a>
+          </div>
+          <div class="prop">
+            <div class="prop-thumb"></div>
+            <div class="prop-info">
+              <div class="prop-name">Musterstraße 5</div>
+              <div class="prop-addr">12345 Berlin &middot; Mehrfamilienhaus</div>
+            </div>
+            <div class="prop-right">
+              <div class="prop-rent">2.850 &euro;</div>
+              <div class="prop-meta">3 Wohnungen</div>
+            </div>
+            <span class="status-pill status-pill--warn"><span class="status-pill-dot"></span> Achtung</span>
+          </div>
+          <div class="prop">
+            <div class="prop-thumb"></div>
+            <div class="prop-info">
+              <div class="prop-name">Gartenweg 12</div>
+              <div class="prop-addr">12345 Berlin &middot; Einfamilienhaus</div>
+            </div>
+            <div class="prop-right">
+              <div class="prop-rent">1.200 &euro;</div>
+              <div class="prop-meta">1 Wohnung</div>
+            </div>
+            <span class="status-pill status-pill--ok"><span class="status-pill-dot"></span> Alles OK</span>
+          </div>
+          <div class="chart-section">
+            <div class="chart-label">Mieteinnahmen (12 Monate)</div>
+            <div class="mini-chart">
+              <div class="mini-bar" style="height:55%"></div>
+              <div class="mini-bar" style="height:55%"></div>
+              <div class="mini-bar" style="height:58%"></div>
+              <div class="mini-bar" style="height:58%"></div>
+              <div class="mini-bar" style="height:60%"></div>
+              <div class="mini-bar" style="height:60%"></div>
+              <div class="mini-bar" style="height:62%"></div>
+              <div class="mini-bar" style="height:62%"></div>
+              <div class="mini-bar" style="height:65%"></div>
+              <div class="mini-bar" style="height:68%"></div>
+              <div class="mini-bar" style="height:72%"></div>
+              <div class="mini-bar" style="height:80%"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h3 class="card-title">Nächste Termine</h3>
+            <a class="card-link">Kalender &rarr;</a>
+          </div>
+          <div class="tl-item">
+            <div class="tl-date"><div class="tl-day">15</div><div class="tl-month">Mär</div></div>
+            <div><div class="tl-title">Mieterhöhung prüfen</div><div class="tl-sub">Musterstraße 5, Whg. 2 – Herr Müller</div></div>
+          </div>
+          <div class="tl-item">
+            <div class="tl-date"><div class="tl-day">08</div><div class="tl-month">Apr</div></div>
+            <div><div class="tl-title">Vertrag endet</div><div class="tl-sub">Gartenweg 12 – Frau Weber</div></div>
+          </div>
+          <div class="tl-item">
+            <div class="tl-date"><div class="tl-day">22</div><div class="tl-month">Apr</div></div>
+            <div><div class="tl-title">Heizungswartung</div><div class="tl-sub">Musterstraße 5 – jährliche Wartung</div></div>
+          </div>
+          <div class="tl-item">
+            <div class="tl-date" style="background:var(--teal)"><div class="tl-day">01</div><div class="tl-month">Mai</div></div>
+            <div><div class="tl-title">Nebenkostenabrechnung</div><div class="tl-sub">Alle Immobilien – Jahresabrechnung 2025</div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+</body>
+</html>

@@ -1,0 +1,170 @@
+"use client";
+
+import { useState } from "react";
+import { TrendingUp, Trash2 } from "lucide-react";
+import { updateRentIncreaseStatus, deleteRentIncrease } from "@/app/mieterhohung/actions";
+
+type RentIncrease = {
+  id: string;
+  old_rent: number;
+  new_rent: number;
+  increase_date: string;
+  legal_basis: string | null;
+  status: string;
+  units: {
+    name: string;
+    properties: { name: string };
+  };
+  tenants: {
+    first_name: string;
+    last_name: string;
+  };
+};
+
+const statusLabels: Record<string, string> = {
+  planned: "Geplant",
+  sent: "Gesendet",
+  accepted: "Akzeptiert",
+  rejected: "Abgelehnt",
+};
+
+const statusColors: Record<string, string> = {
+  planned: "bg-blue-100 text-blue-800",
+  sent: "bg-warning/10 text-warning",
+  accepted: "bg-success/10 text-success",
+  rejected: "bg-urgent/10 text-urgent",
+};
+
+const nextStatus: Record<string, string> = {
+  planned: "sent",
+  sent: "accepted",
+};
+
+const nextStatusLabel: Record<string, string> = {
+  planned: "Als gesendet markieren",
+  sent: "Als akzeptiert markieren",
+};
+
+const legalBasisLabels: Record<string, string> = {
+  mietspiegel: "Mietspiegel",
+  gutachten: "Gutachten",
+  vergleichswohnungen: "Vergleichswohnungen",
+  modernisierung: "Modernisierung",
+};
+
+export function RentIncreaseList({ increases }: { increases: RentIncrease[] }) {
+  if (increases.length === 0) {
+    return (
+      <div className="rounded-xl border-2 border-dashed border-border p-8 text-center text-muted-foreground">
+        <TrendingUp className="mx-auto mb-2 h-8 w-8" />
+        <p>Noch keine Mieterhöhungen geplant.</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-3">
+      {increases.map((ri) => (
+        <RentIncreaseCard key={ri.id} ri={ri} />
+      ))}
+    </div>
+  );
+}
+
+function RentIncreaseCard({ ri }: { ri: RentIncrease }) {
+  const [loading, setLoading] = useState(false);
+
+  const increase = ri.new_rent - ri.old_rent;
+  const percent = ((increase / ri.old_rent) * 100).toFixed(1);
+
+  async function handleStatusChange() {
+    const next = nextStatus[ri.status];
+    if (!next) return;
+    setLoading(true);
+    try {
+      await updateRentIncreaseStatus(ri.id, next);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleReject() {
+    setLoading(true);
+    try {
+      await updateRentIncreaseStatus(ri.id, "rejected");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleDelete() {
+    setLoading(true);
+    try {
+      await deleteRentIncrease(ri.id);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <div className="rounded-xl border border-border bg-card p-4">
+      <div className="flex items-start justify-between">
+        <div>
+          <p className="font-semibold">{ri.units.properties.name} — {ri.units.name}</p>
+          <p className="text-sm text-muted-foreground">
+            {ri.tenants.first_name} {ri.tenants.last_name}
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <span className={`rounded-full px-2 py-1 text-xs font-medium ${statusColors[ri.status] ?? ""}`}>
+            {statusLabels[ri.status] ?? ri.status}
+          </span>
+          <button onClick={handleDelete} disabled={loading} className="text-muted-foreground hover:text-urgent" title="Löschen">
+            <Trash2 className="h-4 w-4" />
+          </button>
+        </div>
+      </div>
+
+      <div className="mt-3 grid grid-cols-3 gap-2 text-center">
+        <div className="rounded-lg bg-muted p-2">
+          <p className="text-xs text-muted-foreground">Aktuelle Miete</p>
+          <p className="font-semibold">{ri.old_rent} €</p>
+        </div>
+        <div className="rounded-lg bg-muted p-2">
+          <p className="text-xs text-muted-foreground">Neue Miete</p>
+          <p className="font-semibold text-success">{ri.new_rent} €</p>
+        </div>
+        <div className="rounded-lg bg-muted p-2">
+          <p className="text-xs text-muted-foreground">Erhöhung</p>
+          <p className="font-semibold">+{increase.toFixed(0)} € ({percent}%)</p>
+        </div>
+      </div>
+
+      <div className="mt-2 flex items-center justify-between text-sm text-muted-foreground">
+        <span>Ab {new Date(ri.increase_date).toLocaleDateString("de-DE")}</span>
+        {ri.legal_basis && <span>{legalBasisLabels[ri.legal_basis] ?? ri.legal_basis}</span>}
+      </div>
+
+      {(ri.status === "planned" || ri.status === "sent") && (
+        <div className="mt-3 flex gap-2">
+          <button
+            onClick={handleStatusChange}
+            disabled={loading}
+            className="min-h-[40px] flex-1 rounded-lg bg-primary px-3 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
+          >
+            {loading ? "..." : nextStatusLabel[ri.status]}
+          </button>
+          {ri.status === "sent" && (
+            <button
+              onClick={handleReject}
+              disabled={loading}
+              className="min-h-[40px] rounded-lg border border-urgent px-3 py-2 text-sm font-medium text-urgent hover:bg-urgent/10 disabled:opacity-50"
+            >
+              Abgelehnt
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

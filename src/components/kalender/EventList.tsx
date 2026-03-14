@@ -1,0 +1,77 @@
+import { Calendar, Wrench, FileText, TrendingUp, Search, Star } from "lucide-react";
+
+type Event = {
+  id: string;
+  title: string;
+  description: string | null;
+  event_date: string;
+  event_type: string;
+  property?: { name: string } | null;
+};
+
+const typeIcons: Record<string, typeof Calendar> = {
+  maintenance: Wrench,
+  contract_expiry: FileText,
+  rent_increase: TrendingUp,
+  inspection: Search,
+  custom: Star,
+};
+
+const typeLabels: Record<string, string> = {
+  maintenance: "Wartung",
+  contract_expiry: "Vertragsende",
+  rent_increase: "Mieterhöhung",
+  inspection: "Besichtigung",
+  custom: "Sonstiges",
+};
+
+export function EventList({ events, emptyMessage }: { events: Event[]; emptyMessage?: string }) {
+  if (events.length === 0) {
+    return (
+      <div className="rounded-xl border-2 border-dashed border-border p-8 text-center text-muted-foreground">
+        <Calendar className="mx-auto mb-2 h-8 w-8" />
+        <p>{emptyMessage ?? "Keine Termine in diesem Monat."}</p>
+      </div>
+    );
+  }
+
+  let lastDate = "";
+
+  return (
+    <div className="space-y-2">
+      {events.map((event) => {
+        const Icon = typeIcons[event.event_type] ?? Calendar;
+        const dateStr = new Date(event.event_date).toLocaleDateString("de-DE", {
+          weekday: "short",
+          day: "2-digit",
+          month: "long",
+        });
+        const showDateHeader = dateStr !== lastDate;
+        lastDate = dateStr;
+
+        return (
+          <div key={event.id}>
+            {showDateHeader && (
+              <p className="mt-4 mb-2 text-sm font-semibold text-muted-foreground">{dateStr}</p>
+            )}
+            <div className="flex items-center gap-3 rounded-xl border border-border bg-card p-4">
+              <Icon className="h-5 w-5 shrink-0 text-primary" />
+              <div className="min-w-0 flex-1">
+                <p className="font-semibold">{event.title}</p>
+                <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <span className="rounded bg-muted px-1.5 py-0.5 text-xs">
+                    {typeLabels[event.event_type] ?? event.event_type}
+                  </span>
+                  {event.property?.name && <span>• {event.property.name}</span>}
+                </div>
+                {event.description && (
+                  <p className="mt-1 text-sm text-muted-foreground">{event.description}</p>
+                )}
+              </div>
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
