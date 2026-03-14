@@ -27,6 +27,7 @@ export interface Database {
           last_name?: string;
           phone?: string | null;
         };
+        Relationships: [];
       };
       properties: {
         Row: {
@@ -59,6 +60,15 @@ export interface Database {
           type?: PropertyType;
           notes?: string | null;
         };
+        Relationships: [
+          {
+            foreignKeyName: "properties_owner_id_fkey";
+            columns: ["owner_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          }
+        ];
       };
       units: {
         Row: {
@@ -91,6 +101,15 @@ export interface Database {
           current_rent?: number | null;
           status?: UnitStatus;
         };
+        Relationships: [
+          {
+            foreignKeyName: "units_property_id_fkey";
+            columns: ["property_id"];
+            isOneToOne: false;
+            referencedRelation: "properties";
+            referencedColumns: ["id"];
+          }
+        ];
       };
       tenants: {
         Row: {
@@ -131,6 +150,22 @@ export interface Database {
           contract_start?: string;
           contract_end?: string | null;
         };
+        Relationships: [
+          {
+            foreignKeyName: "tenants_owner_id_fkey";
+            columns: ["owner_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "tenants_unit_id_fkey";
+            columns: ["unit_id"];
+            isOneToOne: false;
+            referencedRelation: "units";
+            referencedColumns: ["id"];
+          }
+        ];
       };
       documents: {
         Row: {
@@ -165,6 +200,36 @@ export interface Database {
           file_size?: number;
           mime_type?: string;
         };
+        Relationships: [
+          {
+            foreignKeyName: "documents_owner_id_fkey";
+            columns: ["owner_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "documents_property_id_fkey";
+            columns: ["property_id"];
+            isOneToOne: false;
+            referencedRelation: "properties";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "documents_unit_id_fkey";
+            columns: ["unit_id"];
+            isOneToOne: false;
+            referencedRelation: "units";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "documents_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          }
+        ];
       };
       rent_increases: {
         Row: {
@@ -198,6 +263,29 @@ export interface Database {
           legal_basis?: string | null;
           status?: RentIncreaseStatus;
         };
+        Relationships: [
+          {
+            foreignKeyName: "rent_increases_owner_id_fkey";
+            columns: ["owner_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "rent_increases_unit_id_fkey";
+            columns: ["unit_id"];
+            isOneToOne: false;
+            referencedRelation: "units";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "rent_increases_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          }
+        ];
       };
       events: {
         Row: {
@@ -233,7 +321,47 @@ export interface Database {
           event_type?: EventType;
           reminder_days?: number;
         };
+        Relationships: [
+          {
+            foreignKeyName: "events_owner_id_fkey";
+            columns: ["owner_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "events_property_id_fkey";
+            columns: ["property_id"];
+            isOneToOne: false;
+            referencedRelation: "properties";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "events_unit_id_fkey";
+            columns: ["unit_id"];
+            isOneToOne: false;
+            referencedRelation: "units";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "events_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          }
+        ];
       };
     };
+    Views: Record<string, never>;
+    Functions: Record<string, never>;
+    Enums: {
+      property_type: PropertyType;
+      unit_status: UnitStatus;
+      document_category: DocumentCategory;
+      rent_increase_status: RentIncreaseStatus;
+      event_type: EventType;
+    };
+    CompositeTypes: Record<string, never>;
   };
 }

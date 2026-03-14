@@ -3,11 +3,12 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
-import { Home, Building2, FolderOpen, Calendar } from "lucide-react";
+import { Home, Building2, FolderOpen, Calendar, TrendingUp } from "lucide-react";
 
 const navItems = [
   { href: "/", label: "Übersicht", icon: Home },
   { href: "/immobilien", label: "Immobilien", icon: Building2 },
+  { href: "/mieterhohung", label: "Miete", icon: TrendingUp },
   { href: "/dokumente", label: "Dokumente", icon: FolderOpen },
   { href: "/kalender", label: "Termine", icon: Calendar },
 ];
