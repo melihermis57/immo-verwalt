@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Building2, Home, Users, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -22,6 +22,12 @@ export function OnboardingWizard({ onComplete }: OnboardingWizardProps) {
   const [step, setStep] = useState(1);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+
+  // Lock body scroll while wizard is open
+  useEffect(() => {
+    document.body.style.overflow = "hidden";
+    return () => { document.body.style.overflow = ""; };
+  }, []);
 
   // Stored IDs from created entities
   const [propertyId, setPropertyId] = useState("");
@@ -81,15 +87,16 @@ export function OnboardingWizard({ onComplete }: OnboardingWizardProps) {
   }
 
   function skipStep() {
-    if (step === 3) {
+    if (step === 2) {
+      // Skipping unit creation → also skip tenant (no unit to assign to)
       finishOnboarding();
-    } else {
-      setStep(step + 1);
+    } else if (step === 3) {
+      finishOnboarding();
     }
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/95">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/95" role="dialog" aria-modal="true" aria-label="Onboarding">
       <div className="mx-4 w-full max-w-lg rounded-2xl border-[1.5px] border-border bg-card p-6 shadow-xl">
         {/* Step indicator */}
         <div className="mb-6 flex items-center justify-center gap-2">

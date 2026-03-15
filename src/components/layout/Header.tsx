@@ -1,4 +1,5 @@
 import { NotificationBell } from "@/components/dashboard/NotificationBell";
+import { HeaderSearch } from "@/components/search/HeaderSearch";
 import type { Notification } from "@/lib/data/notifications";
 
 interface HeaderProps {
@@ -29,7 +30,10 @@ export function Header({
         <h1 className="text-xl font-bold text-foreground">{title}</h1>
       )}
 
-      {notifications && <NotificationBell notifications={notifications} />}
+      <div className="flex items-center gap-2">
+        <HeaderSearch />
+        {notifications && <NotificationBell notifications={notifications} />}
+      </div>
     </header>
   );
 }

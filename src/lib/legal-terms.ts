@@ -9,7 +9,7 @@ export const legalTerms: Record<string, { title: string; explanation: string }> 
     explanation:
       "Eine Übersicht der üblichen Mieten in Ihrer Stadt. Wird von der Gemeinde erstellt.",
   },
-  mieterhöhung_558: {
+  mieterhoehung_558: {
     title: "Mieterhöhung nach §558 BGB",
     explanation:
       "Das Gesetz erlaubt eine Mieterhöhung bis zur ortsüblichen Vergleichsmiete.",

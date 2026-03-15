@@ -54,9 +54,24 @@ export function RentIncreaseWizard({ units }: { units: Unit[] }) {
 
   useEffect(() => {
     if (selectedUnit?.current_rent) {
-      setNewRent(maxIncrease.toFixed(2));
+      // Default to current rent — user enters their desired amount
+      setNewRent(selectedUnit.current_rent.toFixed(2));
     }
-  }, [selectedUnit, maxIncrease]);
+  }, [selectedUnit]);
+
+  // Lock body scroll + Escape key when modal is open
+  useEffect(() => {
+    if (!open) return;
+    document.body.style.overflow = "hidden";
+    function handleEscape(e: KeyboardEvent) {
+      if (e.key === "Escape") resetAndClose();
+    }
+    document.addEventListener("keydown", handleEscape);
+    return () => {
+      document.body.style.overflow = "";
+      document.removeEventListener("keydown", handleEscape);
+    };
+  }, [open]);
 
   function handleUnitChange(unitId: string) {
     const unit = units.find((u) => u.id === unitId) ?? null;
@@ -105,7 +120,7 @@ export function RentIncreaseWizard({ units }: { units: Unit[] }) {
       </Button>
 
       {open && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center">
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center" role="dialog" aria-modal="true" aria-label="Mieterhöhung berechnen">
           <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-t-2xl bg-background p-6 sm:rounded-2xl">
             <div className="mb-4 flex items-center justify-between">
               <h2 className="text-[1.5rem] font-bold">Mieterhöhung</h2>
@@ -222,6 +237,7 @@ export function RentIncreaseWizard({ units }: { units: Unit[] }) {
                         {(maxIncrease - currentRent).toFixed(0)}€ mehr
                       </strong>{" "}
                       (max. {maxIncrease.toFixed(2)}€/Monat).
+                      Dies ist ein Richtwert — frühere Erhöhungen innerhalb von 3 Jahren werden hier nicht berücksichtigt.
                     </p>
                   </div>
                 </div>
