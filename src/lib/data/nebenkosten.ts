@@ -161,6 +161,16 @@ export async function calculateNebenkosten(
     });
   }
 
+  // Fix rounding remainder: assign difference to largest share
+  if (tenantShares.length > 0) {
+    const allocatedSum = Math.round(tenantShares.reduce((s, t) => s + t.allocatedCosts, 0) * 100) / 100;
+    const remainder = Math.round((totalRecoverableCosts - allocatedSum) * 100) / 100;
+    if (remainder !== 0) {
+      const largest = tenantShares.reduce((max, t) => t.allocatedCosts > max.allocatedCosts ? t : max);
+      largest.allocatedCosts = Math.round((largest.allocatedCosts + remainder) * 100) / 100;
+    }
+  }
+
   // Warnings for completeness
   const expectedCategories = ["energy", "utilities", "tax", "insurance"];
   for (const cat of expectedCategories) {

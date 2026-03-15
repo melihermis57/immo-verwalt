@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { FileText, AlertTriangle, ChevronRight, ChevronLeft, Download, X, Loader2 } from "lucide-react";
 import { useToast } from "@/components/shared/Toast";
 import { TenantShareCard } from "./TenantShareCard";
@@ -18,6 +18,37 @@ export function NebenkostenWizard({ propertyId, propertyName }: Props) {
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<NebenkostenResult | null>(null);
   const { showToast } = useToast();
+
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+
+  const trapFocus = useCallback((e: KeyboardEvent) => {
+    if (e.key !== "Tab" || !dialogRef.current) return;
+    const focusable = dialogRef.current.querySelectorAll<HTMLElement>(
+      'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
+    );
+    if (focusable.length === 0) return;
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    if (e.shiftKey && document.activeElement === first) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && document.activeElement === last) {
+      e.preventDefault();
+      first.focus();
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!open) return;
+    document.addEventListener("keydown", trapFocus);
+    // Focus the dialog on open
+    dialogRef.current?.focus();
+    return () => {
+      document.removeEventListener("keydown", trapFocus);
+      triggerRef.current?.focus();
+    };
+  }, [open, trapFocus]);
 
   const currentYear = new Date().getFullYear();
   const yearOptions = Array.from({ length: 5 }, (_, i) => currentYear - 1 - i);
@@ -58,6 +89,7 @@ export function NebenkostenWizard({ propertyId, propertyName }: Props) {
   return (
     <>
       <button
+        ref={triggerRef}
         onClick={() => setOpen(true)}
         className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl border-[1.5px] border-primary px-4 py-3 text-base font-semibold text-primary transition-colors hover:bg-primary/5"
       >
@@ -68,12 +100,18 @@ export function NebenkostenWizard({ propertyId, propertyName }: Props) {
       {open && (
         <div
           className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center"
+          onClick={handleClose}
           role="dialog"
           aria-modal="true"
-          aria-label="Nebenkostenabrechnung"
+          aria-label={`Nebenkostenabrechnung – Schritt ${step} von 2`}
           onKeyDown={(e) => { if (e.key === "Escape") handleClose(); }}
         >
-          <div className="w-full max-w-lg rounded-t-2xl bg-background p-6 sm:rounded-2xl max-h-[90vh] overflow-y-auto">
+          <div
+            ref={dialogRef}
+            tabIndex={-1}
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-lg rounded-t-2xl bg-background p-6 sm:rounded-2xl max-h-[90vh] overflow-y-auto outline-none"
+          >
             {/* Header */}
             <div className="mb-4 flex items-center justify-between">
               <h2 className="text-[1.5rem] font-bold">
@@ -85,9 +123,9 @@ export function NebenkostenWizard({ propertyId, propertyName }: Props) {
             </div>
 
             {/* Step indicator */}
-            <div className="mb-4 flex gap-2">
-              <div className={`h-1.5 flex-1 rounded-full ${step >= 1 ? "bg-primary" : "bg-muted"}`} />
-              <div className={`h-1.5 flex-1 rounded-full ${step >= 2 ? "bg-primary" : "bg-muted"}`} />
+            <div className="mb-4 flex gap-2" role="group" aria-label={`Schritt ${step} von 2`}>
+              <div className={`h-1.5 flex-1 rounded-full ${step >= 1 ? "bg-primary" : "bg-muted"}`} aria-hidden="true" />
+              <div className={`h-1.5 flex-1 rounded-full ${step >= 2 ? "bg-primary" : "bg-muted"}`} aria-hidden="true" />
             </div>
 
             {/* STEP 1: Select year */}
@@ -138,7 +176,7 @@ export function NebenkostenWizard({ propertyId, propertyName }: Props) {
                       <AlertTriangle className="h-5 w-5" />
                       Hinweise
                     </div>
-                    <ul className="ml-7 list-disc text-sm">
+                    <ul className="ml-7 list-disc text-base">
                       {result.warnings.map((w, i) => <li key={i}>{w}</li>)}
                     </ul>
                   </div>
