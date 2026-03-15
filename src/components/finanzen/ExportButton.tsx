@@ -1,9 +1,12 @@
 "use client";
 
 import { Download } from "lucide-react";
+import { useToast } from "@/components/shared/Toast";
 import type { FinanceData } from "@/lib/data/finance";
 
 export function ExportButton({ data }: { data: FinanceData }) {
+  const { showToast } = useToast();
+
   function handleExportCSV() {
     const rows = [
       ["Immobilie", "Vermietet", "Gesamt", "Miete/Monat"],
@@ -32,6 +35,18 @@ export function ExportButton({ data }: { data: FinanceData }) {
     a.download = `Finanzen_${new Date().toISOString().slice(0, 10)}.csv`;
     a.click();
     URL.revokeObjectURL(url);
+    showToast("CSV wurde exportiert");
+  }
+
+  async function handleExportPDF() {
+    try {
+      const { generateFinanceReport } = await import("@/lib/pdf/finance-report");
+      const doc = generateFinanceReport(data);
+      doc.save(`Finanzbericht_${new Date().toISOString().slice(0, 10)}.pdf`);
+      showToast("PDF wurde exportiert");
+    } catch {
+      showToast("Fehler beim PDF-Export", "error");
+    }
   }
 
   return (
@@ -44,11 +59,11 @@ export function ExportButton({ data }: { data: FinanceData }) {
         CSV Export
       </button>
       <button
-        disabled
-        className="flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-xl border-[1.5px] border-border bg-card px-4 py-2 font-semibold text-muted-foreground opacity-50"
+        onClick={handleExportPDF}
+        className="flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-xl border-[1.5px] border-border bg-card px-4 py-2 font-semibold text-primary transition-colors hover:bg-muted"
       >
         <Download className="h-5 w-5" />
-        PDF — Kommt bald
+        PDF Export
       </button>
     </div>
   );
