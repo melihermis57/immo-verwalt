@@ -1,12 +1,15 @@
 import { AppShell } from "@/components/layout/AppShell";
-import { Greeting } from "@/components/dashboard/Greeting";
-import { AlertBanner } from "@/components/dashboard/AlertBanner";
-import { PropertyCards } from "@/components/dashboard/PropertyCards";
+import { QuickStats } from "@/components/dashboard/QuickStats";
+import { PropertyRow } from "@/components/dashboard/PropertyRow";
 import { UpcomingEvents } from "@/components/dashboard/UpcomingEvents";
-import { getDashboardData } from "@/lib/data/dashboard";
+import { getDashboardData, getPropertyAttentionItems } from "@/lib/data/dashboard";
+import { getNotifications } from "@/lib/data/notifications";
 
 export default async function DashboardPage() {
-  const data = await getDashboardData();
+  const [data, notifications] = await Promise.all([
+    getDashboardData(),
+    getNotifications(),
+  ]);
 
   if (!data) {
     return (
@@ -16,13 +19,95 @@ export default async function DashboardPage() {
     );
   }
 
+  // Compute totals
+  const totalUnits = data.properties.reduce(
+    (sum, p) => sum + p.units.length,
+    0
+  );
+  const totalOccupied = data.properties.reduce(
+    (sum, p) => sum + p.units.filter((u) => u.status === "occupied").length,
+    0
+  );
+  const totalRent = data.properties.reduce(
+    (sum, p) =>
+      sum +
+      p.units
+        .filter((u) => u.status === "occupied")
+        .reduce((s, u) => s + (u.current_rent || 0), 0),
+    0
+  );
+
   return (
-    <AppShell title="Übersicht">
-      <div className="space-y-6">
-        <Greeting firstName={data.firstName} />
-        <AlertBanner alerts={data.alerts} />
-        <PropertyCards properties={data.properties} />
-        <UpcomingEvents events={data.upcomingEvents} />
+    <AppShell
+      title="Übersicht"
+      showPortfolio
+      userName={data.firstName}
+      notifications={notifications}
+    >
+      <div className="space-y-4">
+        {/* Quick Stats */}
+        <QuickStats
+          totalRent={totalRent}
+          occupied={totalOccupied}
+          totalUnits={totalUnits}
+          propertyCount={data.properties.length}
+        />
+
+        {/* Properties */}
+        <div>
+          <div className="mb-2 text-xs font-semibold tracking-widest text-muted-foreground">
+            IMMOBILIEN
+          </div>
+          <div className="space-y-2">
+            {data.properties.length === 0 ? (
+              <div className="rounded-xl border-2 border-dashed border-border p-8 text-center text-muted-foreground">
+                <p>Noch keine Immobilien angelegt.</p>
+                <a
+                  href="/immobilien"
+                  className="mt-2 inline-block font-semibold text-primary underline-offset-4 hover:underline"
+                >
+                  Erste Immobilie hinzufügen
+                </a>
+              </div>
+            ) : (
+              data.properties.map((property) => {
+                const attentionItems = getPropertyAttentionItems(
+                  property.units
+                );
+                const occupied = property.units.filter(
+                  (u) => u.status === "occupied"
+                ).length;
+                const rent = property.units
+                  .filter((u) => u.status === "occupied")
+                  .reduce((s, u) => s + (u.current_rent || 0), 0);
+
+                return (
+                  <PropertyRow
+                    key={property.id}
+                    id={property.id}
+                    name={property.name}
+                    type={property.type}
+                    city={property.city}
+                    totalRent={rent}
+                    occupied={occupied}
+                    totalUnits={property.units.length}
+                    attentionItems={attentionItems}
+                  />
+                );
+              })
+            )}
+          </div>
+        </div>
+
+        {/* Upcoming Events */}
+        {data.upcomingEvents.length > 0 && (
+          <div>
+            <div className="mb-2 text-xs font-semibold tracking-widest text-muted-foreground">
+              NÄCHSTE TERMINE
+            </div>
+            <UpcomingEvents events={data.upcomingEvents} />
+          </div>
+        )}
       </div>
     </AppShell>
   );
