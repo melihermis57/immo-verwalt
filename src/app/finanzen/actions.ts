@@ -28,6 +28,9 @@ export async function addExpense(formData: FormData) {
   }
   if (!validCategories.includes(category)) throw new Error("Ungültige Kategorie");
   if (!expenseDate) throw new Error("Datum ist erforderlich");
+  if (receiptPath && !receiptPath.startsWith(`${user.id}/receipts/`)) {
+    throw new Error("Ungültiger Beleg-Pfad");
+  }
 
   // If property_id is given, verify ownership
   if (propertyId) {
@@ -79,6 +82,9 @@ export async function updateExpense(formData: FormData) {
   }
   if (!validCategories.includes(category)) throw new Error("Ungültige Kategorie");
   if (!expenseDate) throw new Error("Datum ist erforderlich");
+  if (receiptPath && !receiptPath.startsWith(`${user.id}/receipts/`)) {
+    throw new Error("Ungültiger Beleg-Pfad");
+  }
 
   if (propertyId) {
     const { data: property } = await supabase

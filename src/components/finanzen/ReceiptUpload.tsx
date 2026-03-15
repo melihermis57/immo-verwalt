@@ -30,11 +30,12 @@ export function ReceiptUpload({ onUpload, userId }: Props) {
 
     setUploading(true);
     try {
-      const ext = file.name.split(".").pop();
+      const ext = file.name.includes(".") ? file.name.split(".").pop() : "bin";
       const path = `${userId}/receipts/${crypto.randomUUID()}.${ext}`;
       const { error } = await supabase.storage.from("documents").upload(path, file);
       if (error) throw error;
       onUpload(path);
+      if (fileRef.current) fileRef.current.value = "";
       showToast("Beleg wurde hochgeladen");
     } catch {
       showToast("Fehler beim Hochladen", "error");
@@ -49,7 +50,6 @@ export function ReceiptUpload({ onUpload, userId }: Props) {
         ref={fileRef}
         type="file"
         accept="image/*,application/pdf"
-        capture="environment"
         onChange={handleFile}
         className="hidden"
         aria-label="Beleg hochladen"
