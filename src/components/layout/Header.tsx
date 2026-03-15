@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { NotificationBell } from "@/components/dashboard/NotificationBell";
 import { HeaderSearch } from "@/components/search/HeaderSearch";
 import type { Notification } from "@/lib/data/notifications";
@@ -18,14 +19,14 @@ export function Header({
   return (
     <header className="sticky top-0 z-10 flex h-[56px] items-center justify-between bg-white px-4 shadow-sm">
       {showPortfolio && userName ? (
-        <div>
-          <div className="text-xs font-medium tracking-widest text-muted-foreground">
+        <Link href="/einstellungen" className="transition-opacity hover:opacity-70">
+          <div className="text-[0.8rem] font-medium tracking-widest text-muted-foreground">
             PORTFOLIO
           </div>
           <div className="text-xl font-extrabold text-foreground">
             {userName}
           </div>
-        </div>
+        </Link>
       ) : (
         <h1 className="text-xl font-bold text-foreground">{title}</h1>
       )}

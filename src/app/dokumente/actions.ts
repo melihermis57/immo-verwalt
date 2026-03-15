@@ -40,6 +40,18 @@ export async function uploadDocumentAction(formData: FormData) {
 
 export async function getDocumentDownloadUrl(filePath: string): Promise<string> {
   const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) throw new Error("Not authenticated");
+
+  // Verify document belongs to user
+  const { data: doc } = await supabase
+    .from("documents")
+    .select("id")
+    .eq("file_path", filePath)
+    .eq("owner_id", user.id)
+    .single();
+  if (!doc) throw new Error("Dokument nicht gefunden oder keine Berechtigung");
+
   const { data, error } = await supabase.storage
     .from("documents")
     .createSignedUrl(filePath, 60 * 60); // 1 hour
@@ -63,8 +75,9 @@ export async function deleteDocumentAction(id: string, filePath: string) {
 
   if (!doc) throw new Error("Dokument nicht gefunden oder keine Berechtigung");
 
-  await supabase.storage.from("documents").remove([filePath]);
+  // Delete DB record first, then storage (if DB fails, file remains intact)
   const { error } = await supabase.from("documents").delete().eq("id", id).eq("owner_id", user.id);
   if (error) throw error;
+  await supabase.storage.from("documents").remove([filePath]);
   revalidatePath("/dokumente");
 }

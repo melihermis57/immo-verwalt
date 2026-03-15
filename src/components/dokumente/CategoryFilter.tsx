@@ -28,7 +28,7 @@ export function CategoryFilter() {
             else params.delete("category");
             router.push(`/dokumente?${params.toString()}`);
           }}
-          className={`shrink-0 rounded-full border px-4 py-2 text-sm font-medium transition-colors ${
+          className={`shrink-0 rounded-full border px-4 py-2 text-[0.9rem] font-medium transition-colors ${
             current === cat.value
               ? "border-primary bg-primary text-primary-foreground"
               : "border-border bg-card text-muted-foreground hover:bg-muted"

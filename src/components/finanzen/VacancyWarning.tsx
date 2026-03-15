@@ -6,7 +6,7 @@ export function VacancyWarning({ vacancies }: { vacancies: VacancyInfo[] }) {
 
   return (
     <div>
-      <div className="mb-2 text-xs font-semibold tracking-widest text-muted-foreground">
+      <div className="mb-2 text-[0.8rem] font-semibold tracking-widest text-muted-foreground">
         LEERSTAND
       </div>
       <div className="space-y-2">

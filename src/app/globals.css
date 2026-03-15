@@ -43,9 +43,10 @@
   /* Touch-target minimum height */
   --spacing-touch-target: 48px;
 
-  /* Base font sizes for senior accessibility (WCAG AAA) */
+  /* Base font sizes for senior accessibility (WCAG AAA, min 16px) */
   --text-base: 1.125rem;
   --text-sm: 1rem;
+  --text-xs: 0.875rem;
 }
 
 :root {

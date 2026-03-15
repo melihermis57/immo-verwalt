@@ -32,7 +32,7 @@ export function NotificationPanel({
         <span className="font-bold">Benachrichtigungen</span>
         <button
           onClick={onClose}
-          className="text-sm font-medium text-primary hover:underline"
+          className="text-[0.9rem] font-medium text-primary hover:underline"
         >
           Alle gelesen
         </button>

@@ -21,7 +21,7 @@ export function FinanceOverview({ data }: { data: FinanceData }) {
 
       {/* Per property */}
       <div>
-        <div className="mb-2 text-xs font-semibold tracking-widest text-muted-foreground">
+        <div className="mb-2 text-[0.8rem] font-semibold tracking-widest text-muted-foreground">
           PRO IMMOBILIE
         </div>
         <div className="overflow-hidden rounded-xl border-[1.5px] border-border bg-card">

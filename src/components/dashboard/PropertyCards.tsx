@@ -73,7 +73,7 @@ export function PropertyCards({ properties }: { properties: PropertyWithUnits[] 
                 <span className={`h-3 w-3 rounded-full ${statusDots[status]}`} />
               </div>
               <p className="font-semibold leading-tight">{property.name}</p>
-              <p className="text-sm text-muted-foreground">
+              <p className="text-[0.9rem] text-muted-foreground">
                 {property.units.length} {property.units.length === 1 ? "Einheit" : "Einheiten"}
               </p>
             </Link>

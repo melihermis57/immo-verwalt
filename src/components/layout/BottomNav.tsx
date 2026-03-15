@@ -29,7 +29,7 @@ export function BottomNav() {
             key={item.href}
             href={item.href}
             className={cn(
-              "flex min-h-[48px] min-w-[48px] flex-col items-center justify-center gap-1 px-3 text-sm transition-colors",
+              "flex min-h-[48px] min-w-[48px] flex-col items-center justify-center gap-1 px-3 text-[0.85rem] transition-colors",
               isActive
                 ? "font-semibold text-primary"
                 : "text-muted-foreground hover:text-foreground"

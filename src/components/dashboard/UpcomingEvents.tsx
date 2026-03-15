@@ -32,10 +32,10 @@ export function UpcomingEvents({ events }: { events: Event[] }) {
             <div className="min-w-0 flex-1">
               <p className="font-semibold leading-tight">{event.title}</p>
               {event.property?.name && (
-                <p className="text-sm text-muted-foreground">{event.property.name}</p>
+                <p className="text-[0.9rem] text-muted-foreground">{event.property.name}</p>
               )}
             </div>
-            <span className="shrink-0 text-sm font-medium text-muted-foreground">
+            <span className="shrink-0 text-[0.9rem] font-medium text-muted-foreground">
               {formatDate(event.event_date)}
             </span>
           </div>
@@ -43,7 +43,7 @@ export function UpcomingEvents({ events }: { events: Event[] }) {
       </div>
       <Link
         href="/kalender"
-        className="mt-3 inline-block text-sm font-semibold text-primary underline-offset-4 hover:underline"
+        className="mt-3 inline-block text-[0.9rem] font-semibold text-primary underline-offset-4 hover:underline"
       >
         Alle Termine anzeigen
       </Link>

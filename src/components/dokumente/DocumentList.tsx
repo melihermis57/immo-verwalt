@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { FileText, Download, Trash2 } from "lucide-react";
 import { getDocumentDownloadUrl, deleteDocumentAction } from "@/app/dokumente/actions";
+import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 
 const categoryLabels: Record<string, string> = {
   contract: "Vertrag",
@@ -33,7 +34,7 @@ function formatFileSize(bytes: number): string {
 function DocumentCard({ doc }: { doc: Document }) {
   const [downloading, setDownloading] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [showDeleteDialog, setShowDeleteDialog] = useState(false);
 
   async function handleDownload() {
     setDownloading(true);
@@ -48,17 +49,13 @@ function DocumentCard({ doc }: { doc: Document }) {
   }
 
   async function handleDelete() {
-    if (!confirmDelete) {
-      setConfirmDelete(true);
-      return;
-    }
     setDeleting(true);
     try {
       await deleteDocumentAction(doc.id, doc.file_path);
+      setShowDeleteDialog(false);
     } catch {
       alert("Fehler beim Löschen.");
       setDeleting(false);
-      setConfirmDelete(false);
     }
   }
 
@@ -67,8 +64,8 @@ function DocumentCard({ doc }: { doc: Document }) {
       <FileText className="h-6 w-6 shrink-0 text-primary" />
       <div className="min-w-0 flex-1">
         <p className="truncate font-semibold">{doc.title}</p>
-        <div className="flex items-center gap-2 text-sm text-muted-foreground">
-          <span className="rounded bg-muted px-1.5 py-0.5 text-xs">
+        <div className="flex items-center gap-2 text-[0.85rem] text-muted-foreground">
+          <span className="rounded bg-muted px-1.5 py-0.5 text-[0.8rem]">
             {categoryLabels[doc.category] ?? doc.category}
           </span>
           <span>{formatFileSize(doc.file_size)}</span>
@@ -79,37 +76,27 @@ function DocumentCard({ doc }: { doc: Document }) {
         <button
           onClick={handleDownload}
           disabled={downloading}
-          className="flex min-h-[36px] min-w-[36px] items-center justify-center text-muted-foreground hover:text-primary"
+          className="flex min-h-[48px] min-w-[48px] items-center justify-center text-muted-foreground hover:text-primary"
           title="Herunterladen"
         >
-          <Download className="h-4 w-4" />
+          <Download className="h-5 w-5" />
         </button>
-        {confirmDelete ? (
-          <span className="flex items-center gap-1">
-            <button
-              onClick={handleDelete}
-              disabled={deleting}
-              className="min-h-[36px] rounded-lg bg-urgent px-2 py-1 text-xs font-medium text-white"
-            >
-              {deleting ? "..." : "Ja"}
-            </button>
-            <button
-              onClick={() => setConfirmDelete(false)}
-              className="min-h-[36px] rounded-lg border border-border px-2 py-1 text-xs"
-            >
-              Nein
-            </button>
-          </span>
-        ) : (
-          <button
-            onClick={handleDelete}
-            className="flex min-h-[36px] min-w-[36px] items-center justify-center text-muted-foreground hover:text-urgent"
-            title="Löschen"
-          >
-            <Trash2 className="h-4 w-4" />
-          </button>
-        )}
+        <button
+          onClick={() => setShowDeleteDialog(true)}
+          className="flex min-h-[48px] min-w-[48px] items-center justify-center text-muted-foreground hover:text-urgent"
+          title="Löschen"
+        >
+          <Trash2 className="h-5 w-5" />
+        </button>
       </div>
+      <ConfirmDialog
+        open={showDeleteDialog}
+        title="Dokument löschen?"
+        message={`„${doc.title}" wird dauerhaft gelöscht. Diese Aktion kann nicht rückgängig gemacht werden.`}
+        loading={deleting}
+        onConfirm={handleDelete}
+        onCancel={() => setShowDeleteDialog(false)}
+      />
     </div>
   );
 }

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { TrendingUp, Trash2 } from "lucide-react";
 import { updateRentIncreaseStatus, deleteRentIncrease } from "@/app/mieterhohung/actions";
 import { GenerateLetterButton } from "./GenerateLetterButton";
+import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 
 type RentIncrease = {
   id: string;
@@ -74,6 +75,7 @@ export function RentIncreaseList({ increases, ownerName = "Eigentümer" }: { inc
 
 function RentIncreaseCard({ ri, ownerName }: { ri: RentIncrease; ownerName: string }) {
   const [loading, setLoading] = useState(false);
+  const [showDeleteDialog, setShowDeleteDialog] = useState(false);
 
   const increase = ri.new_rent - ri.old_rent;
   const percent = ((increase / ri.old_rent) * 100).toFixed(1);
@@ -102,6 +104,7 @@ function RentIncreaseCard({ ri, ownerName }: { ri: RentIncrease; ownerName: stri
     setLoading(true);
     try {
       await deleteRentIncrease(ri.id);
+      setShowDeleteDialog(false);
     } finally {
       setLoading(false);
     }
@@ -112,39 +115,53 @@ function RentIncreaseCard({ ri, ownerName }: { ri: RentIncrease; ownerName: stri
       <div className="flex items-start justify-between">
         <div>
           <p className="font-semibold">{ri.units.properties.name} — {ri.units.name}</p>
-          <p className="text-sm text-muted-foreground">
+          <p className="text-[0.9rem] text-muted-foreground">
             {ri.tenants.first_name} {ri.tenants.last_name}
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <span className={`rounded-full px-2 py-1 text-xs font-medium ${statusColors[ri.status] ?? ""}`}>
+          <span className={`rounded-full px-2.5 py-1 text-[0.8rem] font-medium ${statusColors[ri.status] ?? ""}`}>
             {statusLabels[ri.status] ?? ri.status}
           </span>
-          <button onClick={handleDelete} disabled={loading} className="text-muted-foreground hover:text-urgent" title="Löschen">
-            <Trash2 className="h-4 w-4" />
+          <button
+            onClick={() => setShowDeleteDialog(true)}
+            disabled={loading}
+            className="flex min-h-[48px] min-w-[48px] items-center justify-center text-muted-foreground hover:text-urgent"
+            title="Löschen"
+          >
+            <Trash2 className="h-5 w-5" />
           </button>
         </div>
       </div>
 
       <div className="mt-3 grid grid-cols-3 gap-2 text-center">
         <div className="rounded-lg bg-muted p-2">
-          <p className="text-xs text-muted-foreground">Aktuelle Miete</p>
+          <p className="text-[0.8rem] text-muted-foreground">Aktuelle Miete</p>
           <p className="font-semibold">{ri.old_rent} €</p>
         </div>
         <div className="rounded-lg bg-muted p-2">
-          <p className="text-xs text-muted-foreground">Neue Miete</p>
+          <p className="text-[0.8rem] text-muted-foreground">Neue Miete</p>
           <p className="font-semibold text-success">{ri.new_rent} €</p>
         </div>
         <div className="rounded-lg bg-muted p-2">
-          <p className="text-xs text-muted-foreground">Erhöhung</p>
+          <p className="text-[0.8rem] text-muted-foreground">Erhöhung</p>
           <p className="font-semibold">+{increase.toFixed(0)} € ({percent}%)</p>
         </div>
       </div>
 
-      <div className="mt-2 flex items-center justify-between text-sm text-muted-foreground">
+      <div className="mt-2 flex items-center justify-between text-[0.9rem] text-muted-foreground">
         <span>Ab {new Date(ri.increase_date).toLocaleDateString("de-DE")}</span>
         {ri.legal_basis && <span>{legalBasisLabels[ri.legal_basis] ?? ri.legal_basis}</span>}
       </div>
+
+      <ConfirmDialog
+        open={showDeleteDialog}
+        title="Mieterhöhung löschen?"
+        message="Diese Mieterhöhung wird dauerhaft gelöscht. Diese Aktion kann nicht rückgängig gemacht werden."
+        loading={loading}
+        onConfirm={handleDelete}
+        onCancel={() => setShowDeleteDialog(false)}
+      />
 
       {(ri.status === "planned" || ri.status === "sent") && (
         <div className="mt-3 space-y-2">
@@ -152,7 +169,7 @@ function RentIncreaseCard({ ri, ownerName }: { ri: RentIncrease; ownerName: stri
             <button
               onClick={handleStatusChange}
               disabled={loading}
-              className="min-h-[40px] flex-1 rounded-lg bg-primary px-3 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
+              className="min-h-[48px] flex-1 rounded-lg bg-primary px-3 py-2 text-[0.9rem] font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
             >
               {loading ? "..." : nextStatusLabel[ri.status]}
             </button>
@@ -160,7 +177,7 @@ function RentIncreaseCard({ ri, ownerName }: { ri: RentIncrease; ownerName: stri
               <button
                 onClick={handleReject}
                 disabled={loading}
-                className="min-h-[40px] rounded-lg border border-urgent px-3 py-2 text-sm font-medium text-urgent hover:bg-urgent/10 disabled:opacity-50"
+                className="min-h-[48px] rounded-lg border border-urgent px-3 py-2 text-[0.9rem] font-medium text-urgent hover:bg-urgent/10 disabled:opacity-50"
               >
                 Abgelehnt
               </button>

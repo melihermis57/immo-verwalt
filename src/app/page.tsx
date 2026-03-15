@@ -59,7 +59,7 @@ export default async function DashboardPage() {
 
         {/* Properties */}
         <div>
-          <div className="mb-2 text-xs font-semibold tracking-widest text-muted-foreground">
+          <div className="mb-2 text-[0.8rem] font-semibold tracking-widest text-muted-foreground">
             IMMOBILIEN
           </div>
           <div className="space-y-2">
@@ -106,7 +106,7 @@ export default async function DashboardPage() {
         {/* Upcoming Events */}
         {data.upcomingEvents.length > 0 && (
           <div>
-            <div className="mb-2 text-xs font-semibold tracking-widest text-muted-foreground">
+            <div className="mb-2 text-[0.8rem] font-semibold tracking-widest text-muted-foreground">
               NÄCHSTE TERMINE
             </div>
             <UpcomingEvents events={data.upcomingEvents} />

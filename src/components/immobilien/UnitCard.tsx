@@ -47,14 +47,14 @@ export function UnitCard({ unit, propertyId }: { unit: Unit; propertyId: string 
           <span className="font-semibold">{unit.name}</span>
         </div>
         <div className="flex items-center gap-1">
-          <span className={`rounded-full px-2 py-1 text-xs font-medium ${statusColors[unit.status] ?? ""}`}>
+          <span className={`rounded-full px-2.5 py-1 text-[0.8rem] font-medium ${statusColors[unit.status] ?? ""}`}>
             {statusLabels[unit.status] ?? unit.status}
           </span>
           <EditUnitDialog unit={unit} propertyId={propertyId} />
           <DeleteUnitButton unitId={unit.id} propertyId={propertyId} />
         </div>
       </div>
-      <div className="grid grid-cols-3 gap-2 text-sm text-muted-foreground">
+      <div className="grid grid-cols-3 gap-2 text-[0.9rem] text-muted-foreground">
         {unit.area_sqm && <span>{unit.area_sqm} m²</span>}
         {unit.rooms && <span>{unit.rooms} Zimmer</span>}
         {unit.current_rent && <span>{unit.current_rent} €/Monat</span>}
@@ -62,11 +62,11 @@ export function UnitCard({ unit, propertyId }: { unit: Unit; propertyId: string 
       {unit.tenants && unit.tenants.length > 0 && (
         <div className="mt-3 space-y-2 border-t border-border pt-3">
           {unit.tenants.map((tenant) => (
-            <div key={tenant.id} className="flex items-center gap-2 text-sm">
+            <div key={tenant.id} className="flex items-center gap-2 text-[0.9rem]">
               <User className="h-4 w-4 text-muted-foreground" />
               <span>{tenant.first_name} {tenant.last_name}</span>
               {tenant.contract_end && (
-                <span className="text-xs text-muted-foreground">
+                <span className="text-[0.85rem] text-muted-foreground">
                   bis {new Date(tenant.contract_end).toLocaleDateString("de-DE")}
                 </span>
               )}

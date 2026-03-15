@@ -56,7 +56,7 @@ export function EventList({ events, emptyMessage }: { events: Event[]; emptyMess
     <div className="space-y-2">
       {Array.from(grouped.entries()).map(([dateStr, dateEvents]) => (
         <div key={dateStr}>
-          <p className="mt-4 mb-2 text-sm font-semibold text-muted-foreground">{dateStr}</p>
+          <p className="mt-4 mb-2 text-[0.9rem] font-semibold text-muted-foreground">{dateStr}</p>
           {dateEvents.map((event) => {
             const Icon = typeIcons[event.event_type] ?? Calendar;
             return (
@@ -64,14 +64,14 @@ export function EventList({ events, emptyMessage }: { events: Event[]; emptyMess
                 <Icon className="h-5 w-5 shrink-0 text-primary" />
                 <div className="min-w-0 flex-1">
                   <p className="font-semibold">{event.title}</p>
-                  <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                    <span className="rounded bg-muted px-1.5 py-0.5 text-xs">
+                  <div className="flex items-center gap-2 text-[0.85rem] text-muted-foreground">
+                    <span className="rounded bg-muted px-1.5 py-0.5 text-[0.8rem]">
                       {typeLabels[event.event_type] ?? event.event_type}
                     </span>
                     {event.property?.name && <span>• {event.property.name}</span>}
                   </div>
                   {event.description && (
-                    <p className="mt-1 text-sm text-muted-foreground">{event.description}</p>
+                    <p className="mt-1 text-[0.85rem] text-muted-foreground">{event.description}</p>
                   )}
                 </div>
               </div>

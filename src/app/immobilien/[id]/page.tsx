@@ -31,7 +31,7 @@ export default async function PropertyDetailPage({ params }: { params: Promise<{
         </div>
 
         {property.notes && (
-          <p className="rounded-xl bg-muted p-3 text-sm text-muted-foreground">{property.notes}</p>
+          <p className="rounded-xl bg-muted p-3 text-[0.9rem] text-muted-foreground">{property.notes}</p>
         )}
 
         <div>

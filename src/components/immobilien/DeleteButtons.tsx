@@ -3,70 +3,77 @@
 import { useState } from "react";
 import { Trash2 } from "lucide-react";
 import { deleteProperty, deleteUnit, deleteTenant } from "@/app/immobilien/actions";
+import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 
-function ConfirmDeleteButton({
+function DeleteButton({
   onConfirm,
-  size = "sm",
+  dialogTitle,
+  dialogMessage,
 }: {
   onConfirm: () => Promise<void>;
-  size?: "sm" | "icon";
+  dialogTitle: string;
+  dialogMessage: string;
 }) {
-  const [confirming, setConfirming] = useState(false);
+  const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
 
-  async function handleClick() {
-    if (!confirming) {
-      setConfirming(true);
-      return;
-    }
+  async function handleConfirm() {
     setLoading(true);
     try {
       await onConfirm();
+      setOpen(false);
     } catch {
       setLoading(false);
-      setConfirming(false);
     }
   }
 
-  if (confirming) {
-    return (
-      <span className="flex items-center gap-1">
-        <button
-          onClick={handleClick}
-          disabled={loading}
-          className="min-h-[36px] rounded-lg bg-urgent px-2 py-1 text-xs font-medium text-white"
-        >
-          {loading ? "..." : "Ja, löschen"}
-        </button>
-        <button
-          onClick={() => setConfirming(false)}
-          className="min-h-[36px] rounded-lg border border-border px-2 py-1 text-xs"
-        >
-          Nein
-        </button>
-      </span>
-    );
-  }
-
   return (
-    <button
-      onClick={handleClick}
-      className={`flex items-center justify-center text-muted-foreground hover:text-urgent ${size === "icon" ? "min-h-[36px] min-w-[36px]" : "min-h-[36px] gap-1 rounded-lg px-2 py-1 text-xs"}`}
-      title="Löschen"
-    >
-      <Trash2 className="h-4 w-4" />
-    </button>
+    <>
+      <button
+        onClick={() => setOpen(true)}
+        className="flex min-h-[48px] min-w-[48px] items-center justify-center rounded-lg text-muted-foreground transition-colors hover:text-urgent"
+        title="Löschen"
+      >
+        <Trash2 className="h-5 w-5" />
+      </button>
+      <ConfirmDialog
+        open={open}
+        title={dialogTitle}
+        message={dialogMessage}
+        loading={loading}
+        onConfirm={handleConfirm}
+        onCancel={() => setOpen(false)}
+      />
+    </>
   );
 }
 
 export function DeletePropertyButton({ propertyId }: { propertyId: string }) {
-  return <ConfirmDeleteButton onConfirm={() => deleteProperty(propertyId)} />;
+  return (
+    <DeleteButton
+      onConfirm={() => deleteProperty(propertyId)}
+      dialogTitle="Immobilie löschen?"
+      dialogMessage="Alle zugehörigen Einheiten, Mieter und Dokumente werden ebenfalls gelöscht. Diese Aktion kann nicht rückgängig gemacht werden."
+    />
+  );
 }
 
 export function DeleteUnitButton({ unitId, propertyId }: { unitId: string; propertyId: string }) {
-  return <ConfirmDeleteButton onConfirm={() => deleteUnit(unitId, propertyId)} size="icon" />;
+  return (
+    <DeleteButton
+      onConfirm={() => deleteUnit(unitId, propertyId)}
+      dialogTitle="Einheit löschen?"
+      dialogMessage="Alle zugehörigen Mieterdaten werden ebenfalls gelöscht. Diese Aktion kann nicht rückgängig gemacht werden."
+    />
+  );
 }
 
 export function DeleteTenantButton({ tenantId, propertyId }: { tenantId: string; propertyId: string }) {
-  return <ConfirmDeleteButton onConfirm={() => deleteTenant(tenantId, propertyId)} size="icon" />;
+  return (
+    <DeleteButton
+      onConfirm={() => deleteTenant(tenantId, propertyId)}
+      dialogTitle="Mieter entfernen?"
+      dialogMessage="Die Mieterdaten werden dauerhaft gelöscht. Diese Aktion kann nicht rückgängig gemacht werden."
+    />
+  );
 }
