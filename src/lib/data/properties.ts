@@ -71,10 +71,14 @@ export async function updateProperty(id: string, formData: Partial<{
   notes: string;
 }>) {
   const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) throw new Error("Not authenticated");
+
   const { data, error } = await supabase
     .from("properties")
     .update(formData as Database["public"]["Tables"]["properties"]["Update"])
     .eq("id", id)
+    .eq("owner_id", user.id)
     .select()
     .single();
 
@@ -84,10 +88,14 @@ export async function updateProperty(id: string, formData: Partial<{
 
 export async function deleteProperty(id: string) {
   const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) throw new Error("Not authenticated");
+
   const { error } = await supabase
     .from("properties")
     .delete()
-    .eq("id", id);
+    .eq("id", id)
+    .eq("owner_id", user.id);
 
   if (error) throw error;
 }

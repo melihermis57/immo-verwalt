@@ -41,7 +41,8 @@ export async function searchGlobal(query: string): Promise<SearchResult> {
   } = await supabase.auth.getUser();
   if (!user) return { properties: [], tenants: [], documents: [], events: [] };
 
-  const searchPattern = `%${query}%`;
+  const escapedQuery = query.replace(/\\/g, "\\\\").replace(/%/g, "\\%").replace(/_/g, "\\_");
+  const searchPattern = `%${escapedQuery}%`;
 
   const [propertiesRes, tenantsRes, docsRes, eventsRes] = await Promise.all([
     supabase

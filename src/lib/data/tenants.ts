@@ -17,10 +17,14 @@ export async function getTenants() {
 
 export async function getTenant(id: string) {
   const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) throw new Error("Not authenticated");
+
   const { data, error } = await supabase
     .from("tenants")
     .select("*, unit:units(*, property:properties(*))")
     .eq("id", id)
+    .eq("owner_id", user.id)
     .single();
 
   if (error) throw error;
@@ -63,10 +67,14 @@ export async function updateTenant(id: string, formData: Partial<{
   contract_end: string;
 }>) {
   const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) throw new Error("Not authenticated");
+
   const { data, error } = await supabase
     .from("tenants")
     .update(formData)
     .eq("id", id)
+    .eq("owner_id", user.id)
     .select()
     .single();
 

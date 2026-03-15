@@ -89,6 +89,7 @@ export async function getNotifications(): Promise<Notification[]> {
     const { data: recentIncreases } = await supabase
       .from("rent_increases")
       .select("unit_id, increase_date")
+      .eq("owner_id", user.id)
       .in("status", ["accepted", "sent", "planned"]);
 
     const increaseMap = new Map<string, string>();

@@ -63,6 +63,9 @@ export async function createEvent(formData: {
 
 export async function deleteEvent(id: string) {
   const supabase = await createClient();
-  const { error } = await supabase.from("events").delete().eq("id", id);
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) throw new Error("Not authenticated");
+
+  const { error } = await supabase.from("events").delete().eq("id", id).eq("owner_id", user.id);
   if (error) throw error;
 }

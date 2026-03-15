@@ -65,8 +65,9 @@ export async function getUnitsWithTenants(): Promise<UnitForRentIncrease[]> {
 
   const { data, error } = await supabase
     .from("units")
-    .select("id, name, current_rent, property_id, properties(name), tenants(id, first_name, last_name, contract_start)")
-    .eq("status", "occupied");
+    .select("id, name, current_rent, property_id, properties!inner(name, owner_id), tenants(id, first_name, last_name, contract_start)")
+    .eq("status", "occupied")
+    .eq("properties.owner_id", user.id);
 
   if (error) throw error;
   return (data ?? []) as unknown as UnitForRentIncrease[];
