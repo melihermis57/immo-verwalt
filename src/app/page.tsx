@@ -2,6 +2,7 @@ import { AppShell } from "@/components/layout/AppShell";
 import { QuickStats } from "@/components/dashboard/QuickStats";
 import { PropertyRow } from "@/components/dashboard/PropertyRow";
 import { UpcomingEvents } from "@/components/dashboard/UpcomingEvents";
+import { GlobalSearch } from "@/components/search/GlobalSearch";
 import { getDashboardData, getPropertyAttentionItems } from "@/lib/data/dashboard";
 import { getNotifications } from "@/lib/data/notifications";
 
@@ -45,6 +46,9 @@ export default async function DashboardPage() {
       notifications={notifications}
     >
       <div className="space-y-4">
+        {/* Global Search */}
+        <GlobalSearch />
+
         {/* Quick Stats */}
         <QuickStats
           totalRent={totalRent}
