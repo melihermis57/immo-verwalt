@@ -33,9 +33,9 @@ export default async function ImmobilienPage() {
                   <Icon className="h-8 w-8 shrink-0 text-primary" />
                   <div className="min-w-0 flex-1">
                     <p className="font-semibold">{property.name}</p>
-                    <p className="text-[0.9rem] text-muted-foreground">{property.street}, {property.zip_code} {property.city}</p>
+                    <p className="text-base text-muted-foreground">{property.street}, {property.zip_code} {property.city}</p>
                   </div>
-                  <div className="shrink-0 text-right text-[0.9rem] text-muted-foreground">
+                  <div className="shrink-0 text-right text-base text-muted-foreground">
                     <p>{unitCount} {unitCount === 1 ? "Einheit" : "Einheiten"}</p>
                     <p>{occupiedCount} vermietet</p>
                   </div>

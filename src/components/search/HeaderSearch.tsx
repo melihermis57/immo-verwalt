@@ -140,7 +140,7 @@ export function HeaderSearch() {
               {/* Properties */}
               {results.properties.length > 0 && (
                 <div>
-                  <div className="px-3.5 pt-3 pb-1 text-[0.8rem] font-semibold tracking-widest text-muted-foreground">
+                  <div className="px-3.5 pt-3 pb-1 text-sm font-semibold tracking-widest text-muted-foreground">
                     IMMOBILIEN
                   </div>
                   {results.properties.map((p) => (
@@ -154,8 +154,8 @@ export function HeaderSearch() {
                         <Building2 className="h-4 w-4 text-muted-foreground" />
                       </div>
                       <div className="min-w-0 flex-1">
-                        <div className="font-semibold text-[0.9rem]">{p.name}</div>
-                        <div className="text-[0.85rem] text-muted-foreground">
+                        <div className="font-semibold text-base">{p.name}</div>
+                        <div className="text-sm text-muted-foreground">
                           {p.street}{p.city ? `, ${p.city}` : ""}
                         </div>
                       </div>
@@ -167,7 +167,7 @@ export function HeaderSearch() {
               {/* Tenants */}
               {results.tenants.length > 0 && (
                 <div>
-                  <div className="px-3.5 pt-3 pb-1 text-[0.8rem] font-semibold tracking-widest text-muted-foreground">
+                  <div className="px-3.5 pt-3 pb-1 text-sm font-semibold tracking-widest text-muted-foreground">
                     MIETER
                   </div>
                   {results.tenants.map((t) => (
@@ -177,12 +177,12 @@ export function HeaderSearch() {
                       onClick={closeSearch}
                       className="flex items-center gap-3 px-3.5 py-2.5 transition-colors hover:bg-muted/50"
                     >
-                      <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-[0.85rem] font-bold text-primary-foreground">
+                      <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-sm font-bold text-primary-foreground">
                         {t.firstName.charAt(0)}{t.lastName.charAt(0)}
                       </div>
                       <div className="min-w-0 flex-1">
-                        <div className="font-semibold text-[0.9rem]">{t.firstName} {t.lastName}</div>
-                        <div className="text-[0.85rem] text-muted-foreground">
+                        <div className="font-semibold text-base">{t.firstName} {t.lastName}</div>
+                        <div className="text-sm text-muted-foreground">
                           {t.propertyName}{t.unitName ? `, ${t.unitName}` : ""}
                         </div>
                       </div>
@@ -194,7 +194,7 @@ export function HeaderSearch() {
               {/* Documents */}
               {results.documents.length > 0 && (
                 <div>
-                  <div className="px-3.5 pt-3 pb-1 text-[0.8rem] font-semibold tracking-widest text-muted-foreground">
+                  <div className="px-3.5 pt-3 pb-1 text-sm font-semibold tracking-widest text-muted-foreground">
                     DOKUMENTE
                   </div>
                   {results.documents.map((d) => (
@@ -208,8 +208,8 @@ export function HeaderSearch() {
                         <FileText className="h-4 w-4 text-muted-foreground" />
                       </div>
                       <div className="min-w-0 flex-1">
-                        <div className="font-semibold text-[0.9rem]">{d.title}</div>
-                        <div className="text-[0.85rem] text-muted-foreground">
+                        <div className="font-semibold text-base">{d.title}</div>
+                        <div className="text-sm text-muted-foreground">
                           {categoryLabels[d.category] || d.category}
                           {d.propertyName ? ` · ${d.propertyName}` : ""}
                         </div>
@@ -222,7 +222,7 @@ export function HeaderSearch() {
               {/* Events */}
               {results.events.length > 0 && (
                 <div>
-                  <div className="px-3.5 pt-3 pb-1 text-[0.8rem] font-semibold tracking-widest text-muted-foreground">
+                  <div className="px-3.5 pt-3 pb-1 text-sm font-semibold tracking-widest text-muted-foreground">
                     TERMINE
                   </div>
                   {results.events.map((e) => (
@@ -236,8 +236,8 @@ export function HeaderSearch() {
                         <Calendar className="h-4 w-4 text-muted-foreground" />
                       </div>
                       <div className="min-w-0 flex-1">
-                        <div className="font-semibold text-[0.9rem]">{e.title}</div>
-                        <div className="text-[0.85rem] text-muted-foreground">
+                        <div className="font-semibold text-base">{e.title}</div>
+                        <div className="text-sm text-muted-foreground">
                           {new Date(e.eventDate).toLocaleDateString("de-DE")}
                           {e.propertyName ? ` · ${e.propertyName}` : ""}
                         </div>

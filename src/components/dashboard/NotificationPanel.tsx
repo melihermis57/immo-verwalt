@@ -32,7 +32,7 @@ export function NotificationPanel({
         <span className="font-bold">Benachrichtigungen</span>
         <button
           onClick={onClose}
-          className="text-[0.9rem] font-medium text-primary hover:underline"
+          className="text-base font-medium text-primary hover:underline"
         >
           Alle gelesen
         </button>
@@ -57,8 +57,8 @@ export function NotificationPanel({
                   <Icon className="h-5 w-5 text-muted-foreground" />
                 </div>
                 <div className="min-w-0 flex-1">
-                  <div className="font-semibold text-[0.95rem]">{n.title}</div>
-                  <div className="text-[0.85rem] text-muted-foreground">
+                  <div className="font-semibold text-base">{n.title}</div>
+                  <div className="text-sm text-muted-foreground">
                     {n.message}
                   </div>
                 </div>

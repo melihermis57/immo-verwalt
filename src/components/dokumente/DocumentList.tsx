@@ -67,8 +67,8 @@ function DocumentCard({ doc }: { doc: Document }) {
       <FileText className="h-6 w-6 shrink-0 text-primary" />
       <div className="min-w-0 flex-1">
         <p className="truncate font-semibold">{doc.title}</p>
-        <div className="flex items-center gap-2 text-[0.85rem] text-muted-foreground">
-          <span className="rounded bg-muted px-1.5 py-0.5 text-[0.8rem]">
+        <div className="flex items-center gap-2 text-sm text-muted-foreground">
+          <span className="rounded bg-muted px-1.5 py-0.5 text-sm">
             {categoryLabels[doc.category] ?? doc.category}
           </span>
           <span>{formatFileSize(doc.file_size)}</span>

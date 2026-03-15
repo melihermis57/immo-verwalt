@@ -55,8 +55,8 @@ export function LegalTooltip({ term, children }: LegalTooltipProps) {
           className="absolute left-0 top-full z-50 mt-2 w-[280px] rounded-xl bg-foreground p-4 text-background shadow-lg sm:w-[320px]"
         >
           <span className="block text-[1rem] font-bold mb-1">{entry.title}</span>
-          <span className="block text-[0.9rem] leading-relaxed">{entry.explanation}</span>
-          <span className="mt-2 block text-[0.85rem] opacity-70">
+          <span className="block text-base leading-relaxed">{entry.explanation}</span>
+          <span className="mt-2 block text-sm opacity-70">
             Tippen zum Schließen
           </span>
         </span>

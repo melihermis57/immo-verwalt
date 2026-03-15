@@ -41,7 +41,7 @@ export function NotificationBell({
       >
         <Bell className="h-5 w-5 text-foreground" />
         {notifications.length > 0 && (
-          <span className="absolute -right-1 -top-1 flex h-[20px] min-w-[20px] items-center justify-center rounded-full bg-urgent px-1 text-[0.75rem] font-bold text-white">
+          <span className="absolute -right-1 -top-1 flex h-[20px] min-w-[20px] items-center justify-center rounded-full bg-urgent px-1 text-sm font-bold text-white">
             {notifications.length}
           </span>
         )}

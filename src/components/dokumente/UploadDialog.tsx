@@ -159,7 +159,7 @@ export function UploadDialog({
                   <p className="font-semibold text-success">
                     {droppedFile.name}
                   </p>
-                  <p className="text-[0.9rem] text-muted-foreground">
+                  <p className="text-base text-muted-foreground">
                     {(droppedFile.size / 1024).toFixed(0)} KB
                   </p>
                   <button
@@ -168,7 +168,7 @@ export function UploadDialog({
                       e.stopPropagation();
                       setDroppedFile(null);
                     }}
-                    className="mt-2 text-[0.9rem] text-muted-foreground underline hover:text-foreground"
+                    className="mt-2 text-base text-muted-foreground underline hover:text-foreground"
                   >
                     Andere Datei wählen
                   </button>
@@ -179,10 +179,10 @@ export function UploadDialog({
                   <p className="font-semibold text-primary">
                     Dokument hierher ziehen
                   </p>
-                  <p className="text-[0.9rem] text-muted-foreground">
+                  <p className="text-base text-muted-foreground">
                     oder klicken zum Auswählen
                   </p>
-                  <p className="mt-1 text-[0.85rem] text-muted-foreground/70">
+                  <p className="mt-1 text-sm text-muted-foreground/70">
                     PDF, JPG, PNG · max. 10 MB
                   </p>
                 </div>

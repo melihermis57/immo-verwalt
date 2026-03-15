@@ -115,12 +115,12 @@ function RentIncreaseCard({ ri, ownerName }: { ri: RentIncrease; ownerName: stri
       <div className="flex items-start justify-between">
         <div>
           <p className="font-semibold">{ri.units.properties.name} — {ri.units.name}</p>
-          <p className="text-[0.9rem] text-muted-foreground">
+          <p className="text-base text-muted-foreground">
             {ri.tenants.first_name} {ri.tenants.last_name}
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <span className={`rounded-full px-2.5 py-1 text-[0.8rem] font-medium ${statusColors[ri.status] ?? ""}`}>
+          <span className={`rounded-full px-2.5 py-1 text-sm font-medium ${statusColors[ri.status] ?? ""}`}>
             {statusLabels[ri.status] ?? ri.status}
           </span>
           <button
@@ -137,20 +137,20 @@ function RentIncreaseCard({ ri, ownerName }: { ri: RentIncrease; ownerName: stri
 
       <div className="mt-3 grid grid-cols-3 gap-2 text-center">
         <div className="rounded-lg bg-muted p-2">
-          <p className="text-[0.8rem] text-muted-foreground">Aktuelle Miete</p>
+          <p className="text-sm text-muted-foreground">Aktuelle Miete</p>
           <p className="font-semibold">{ri.old_rent} €</p>
         </div>
         <div className="rounded-lg bg-muted p-2">
-          <p className="text-[0.8rem] text-muted-foreground">Neue Miete</p>
+          <p className="text-sm text-muted-foreground">Neue Miete</p>
           <p className="font-semibold text-success">{ri.new_rent} €</p>
         </div>
         <div className="rounded-lg bg-muted p-2">
-          <p className="text-[0.8rem] text-muted-foreground">Erhöhung</p>
+          <p className="text-sm text-muted-foreground">Erhöhung</p>
           <p className="font-semibold">+{increase.toFixed(0)} € ({percent}%)</p>
         </div>
       </div>
 
-      <div className="mt-2 flex items-center justify-between text-[0.9rem] text-muted-foreground">
+      <div className="mt-2 flex items-center justify-between text-base text-muted-foreground">
         <span>Ab {new Date(ri.increase_date).toLocaleDateString("de-DE")}</span>
         {ri.legal_basis && <span>{legalBasisLabels[ri.legal_basis] ?? ri.legal_basis}</span>}
       </div>
@@ -170,7 +170,7 @@ function RentIncreaseCard({ ri, ownerName }: { ri: RentIncrease; ownerName: stri
             <button
               onClick={handleStatusChange}
               disabled={loading}
-              className="min-h-[48px] flex-1 rounded-lg bg-primary px-3 py-2 text-[0.9rem] font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
+              className="min-h-[48px] flex-1 rounded-lg bg-primary px-3 py-2 text-base font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
             >
               {loading ? "..." : nextStatusLabel[ri.status]}
             </button>
@@ -178,7 +178,7 @@ function RentIncreaseCard({ ri, ownerName }: { ri: RentIncrease; ownerName: stri
               <button
                 onClick={handleReject}
                 disabled={loading}
-                className="min-h-[48px] rounded-lg border border-urgent px-3 py-2 text-[0.9rem] font-medium text-urgent hover:bg-urgent/10 disabled:opacity-50"
+                className="min-h-[48px] rounded-lg border border-urgent px-3 py-2 text-base font-medium text-urgent hover:bg-urgent/10 disabled:opacity-50"
               >
                 Abgelehnt
               </button>

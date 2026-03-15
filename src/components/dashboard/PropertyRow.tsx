@@ -37,8 +37,8 @@ const statusBorderColor = {
 
 const badgeStyle = {
   yellow:
-    "bg-warning/10 text-warning text-[0.75rem] font-bold px-1.5 py-0.5 rounded-full",
-  red: "bg-urgent/10 text-urgent text-[0.75rem] font-bold px-1.5 py-0.5 rounded-full",
+    "bg-warning/10 text-warning text-sm font-bold px-1.5 py-0.5 rounded-full",
+  red: "bg-urgent/10 text-urgent text-sm font-bold px-1.5 py-0.5 rounded-full",
 };
 
 const typeLabels: Record<string, string> = {
@@ -77,7 +77,7 @@ export function PropertyRow(props: PropertyRowProps) {
             </span>
           )}
         </div>
-        <div className="text-[0.85rem] text-muted-foreground">
+        <div className="text-sm text-muted-foreground">
           {typeLabels[props.type] || props.type} · {props.city}
         </div>
       </div>
@@ -88,7 +88,7 @@ export function PropertyRow(props: PropertyRowProps) {
           {props.totalRent.toLocaleString("de-DE")}€
         </div>
         <div
-          className={`text-[0.85rem] font-semibold ${
+          className={`text-sm font-semibold ${
             props.occupied === props.totalUnits
               ? "text-success"
               : "text-warning"

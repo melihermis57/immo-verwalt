@@ -103,7 +103,7 @@ export function OnboardingWizard({ onComplete }: OnboardingWizardProps) {
           {[1, 2, 3].map((s) => (
             <div key={s} className="flex items-center gap-2">
               <div
-                className={`flex h-10 w-10 items-center justify-center rounded-full text-[0.9rem] font-bold transition-colors ${
+                className={`flex h-10 w-10 items-center justify-center rounded-full text-base font-bold transition-colors ${
                   s < step
                     ? "bg-success text-white"
                     : s === step

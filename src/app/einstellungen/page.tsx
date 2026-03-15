@@ -44,7 +44,7 @@ export default async function EinstellungenPage() {
               <h2 className="text-[1.25rem] font-bold">
                 {firstName} {lastName}
               </h2>
-              <p className="text-[0.9rem] text-muted-foreground">Vermieter</p>
+              <p className="text-base text-muted-foreground">Vermieter</p>
             </div>
           </div>
 
@@ -52,7 +52,7 @@ export default async function EinstellungenPage() {
             <div className="flex items-center gap-3">
               <Mail className="h-5 w-5 text-muted-foreground" />
               <div>
-                <p className="text-[0.85rem] text-muted-foreground">E-Mail</p>
+                <p className="text-sm text-muted-foreground">E-Mail</p>
                 <p className="font-medium">{email}</p>
               </div>
             </div>
@@ -60,7 +60,7 @@ export default async function EinstellungenPage() {
             <div className="flex items-center gap-3">
               <Calendar className="h-5 w-5 text-muted-foreground" />
               <div>
-                <p className="text-[0.85rem] text-muted-foreground">Mitglied seit</p>
+                <p className="text-sm text-muted-foreground">Mitglied seit</p>
                 <p className="font-medium">{memberSince}</p>
               </div>
             </div>
@@ -70,7 +70,7 @@ export default async function EinstellungenPage() {
         {/* App Info */}
         <div className="rounded-2xl border-[1.5px] border-border bg-card p-5">
           <h3 className="mb-3 text-[1.1rem] font-semibold">Über ImmoVerwalt</h3>
-          <div className="space-y-2 text-[0.9rem] text-muted-foreground">
+          <div className="space-y-2 text-base text-muted-foreground">
             <div className="flex justify-between">
               <span>Version</span>
               <span className="font-medium text-foreground">1.0.0 (MVP)</span>

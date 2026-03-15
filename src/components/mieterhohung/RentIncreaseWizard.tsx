@@ -193,12 +193,12 @@ export function RentIncreaseWizard({ units }: { units: Unit[] }) {
                         </div>
 
                         <div className="rounded-xl bg-muted p-4">
-                          <p className="text-[0.85rem] text-muted-foreground">
+                          <p className="text-sm text-muted-foreground">
                             Aktuelle <LegalTooltip term="kaltmiete">Kaltmiete</LegalTooltip>
                           </p>
                           <p className="text-[1.75rem] font-bold">
                             {currentRent.toLocaleString("de-DE")} €
-                            <span className="text-[0.9rem] font-normal text-muted-foreground">
+                            <span className="text-base font-normal text-muted-foreground">
                               /Monat
                             </span>
                           </p>
@@ -228,7 +228,7 @@ export function RentIncreaseWizard({ units }: { units: Unit[] }) {
                 {/* Tip box */}
                 <div className="flex items-start gap-3 rounded-xl bg-success/5 p-4">
                   <Lightbulb className="mt-0.5 h-5 w-5 flex-shrink-0 text-success" />
-                  <div className="text-[0.9rem]">
+                  <div className="text-base">
                     <p className="font-semibold text-success">Tipp</p>
                     <p className="text-foreground">
                       Die <LegalTooltip term="kappungsgrenze">Kappungsgrenze</LegalTooltip> erlaubt
@@ -253,7 +253,7 @@ export function RentIncreaseWizard({ units }: { units: Unit[] }) {
                   />
                   {increase > 0 && (
                     <p
-                      className={`mt-1 text-[0.9rem] font-medium ${
+                      className={`mt-1 text-base font-medium ${
                         exceedsLimit ? "text-urgent" : "text-success"
                       }`}
                     >
@@ -368,7 +368,7 @@ export function RentIncreaseWizard({ units }: { units: Unit[] }) {
                 {exceedsLimit && (
                   <div className="flex items-start gap-3 rounded-xl bg-urgent/5 p-4">
                     <span className="text-urgent text-[1.2rem]">⚠</span>
-                    <p className="text-[0.9rem] text-urgent">
+                    <p className="text-base text-urgent">
                       Die neue Miete überschreitet die{" "}
                       <LegalTooltip term="kappungsgrenze">Kappungsgrenze</LegalTooltip>.
                       Bitte prüfen Sie, ob die Erhöhung rechtlich zulässig ist.

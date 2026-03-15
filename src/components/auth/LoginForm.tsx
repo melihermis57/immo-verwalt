@@ -74,7 +74,7 @@ export function LoginForm({ onToggleRegister }: { onToggleRegister: () => void }
 
       <div className="flex items-center gap-4">
         <Separator className="flex-1" />
-        <span className="text-[0.9rem] text-muted-foreground">oder</span>
+        <span className="text-base text-muted-foreground">oder</span>
         <Separator className="flex-1" />
       </div>
 
