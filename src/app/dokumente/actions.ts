@@ -50,8 +50,21 @@ export async function getDocumentDownloadUrl(filePath: string): Promise<string> 
 
 export async function deleteDocumentAction(id: string, filePath: string) {
   const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) throw new Error("Not authenticated");
+
+  // Verify ownership before deleting
+  const { data: doc } = await supabase
+    .from("documents")
+    .select("id")
+    .eq("id", id)
+    .eq("owner_id", user.id)
+    .single();
+
+  if (!doc) throw new Error("Dokument nicht gefunden oder keine Berechtigung");
+
   await supabase.storage.from("documents").remove([filePath]);
-  const { error } = await supabase.from("documents").delete().eq("id", id);
+  const { error } = await supabase.from("documents").delete().eq("id", id).eq("owner_id", user.id);
   if (error) throw error;
   revalidatePath("/dokumente");
 }

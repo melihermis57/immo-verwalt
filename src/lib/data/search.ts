@@ -3,6 +3,12 @@
 import { createClient } from "@/lib/supabase/server";
 
 export type SearchResult = {
+  properties: Array<{
+    id: string;
+    name: string;
+    street: string;
+    city: string;
+  }>;
   tenants: Array<{
     id: string;
     firstName: string;
@@ -27,17 +33,25 @@ export type SearchResult = {
 
 export async function searchGlobal(query: string): Promise<SearchResult> {
   if (!query || query.length < 2)
-    return { tenants: [], documents: [], events: [] };
+    return { properties: [], tenants: [], documents: [], events: [] };
 
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) return { tenants: [], documents: [], events: [] };
+  if (!user) return { properties: [], tenants: [], documents: [], events: [] };
 
   const searchPattern = `%${query}%`;
 
-  const [tenantsRes, docsRes, eventsRes] = await Promise.all([
+  const [propertiesRes, tenantsRes, docsRes, eventsRes] = await Promise.all([
+    supabase
+      .from("properties")
+      .select("id, name, street, city")
+      .eq("owner_id", user.id)
+      .or(
+        `name.ilike.${searchPattern},street.ilike.${searchPattern}`
+      )
+      .limit(5),
     supabase
       .from("tenants")
       .select(
@@ -63,6 +77,12 @@ export async function searchGlobal(query: string): Promise<SearchResult> {
   ]);
 
   return {
+    properties: (propertiesRes.data || []).map((p) => ({
+      id: p.id,
+      name: p.name,
+      street: p.street || "",
+      city: p.city || "",
+    })),
     tenants: (tenantsRes.data || []).map((t: Record<string, unknown>) => {
       const unit = t.units as Record<string, unknown> | null;
       const property = unit?.properties as Record<string, unknown> | null;

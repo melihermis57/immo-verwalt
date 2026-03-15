@@ -108,5 +108,8 @@ export async function getFinanceData(): Promise<FinanceData> {
     }
   }
 
+  // Sort properties by total rent descending
+  result.properties.sort((a, b) => b.totalRent - a.totalRent);
+
   return result;
 }

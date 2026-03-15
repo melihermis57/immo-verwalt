@@ -20,7 +20,7 @@ export function VacancyWarning({ vacancies }: { vacancies: VacancyInfo[] }) {
               <div className="font-semibold text-[0.9rem] text-warning">
                 {v.unitName}
               </div>
-              <div className="text-[0.82rem] text-muted-foreground">
+              <div className="text-[0.85rem] text-muted-foreground">
                 {v.propertyName} · leer seit {v.monthsVacant}{" "}
                 {v.monthsVacant === 1 ? "Monat" : "Monaten"}
               </div>
@@ -29,7 +29,7 @@ export function VacancyWarning({ vacancies }: { vacancies: VacancyInfo[] }) {
               <div className="font-bold text-[1.05rem] text-urgent">
                 -{v.lostRevenue.toLocaleString("de-DE")} €
               </div>
-              <div className="text-[0.72rem] text-muted-foreground">
+              <div className="text-[0.8rem] text-muted-foreground">
                 entgangen
               </div>
             </div>

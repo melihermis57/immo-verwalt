@@ -51,13 +51,14 @@ export async function getNotifications(): Promise<Notification[]> {
     }
   }
 
-  // 2. Vacant units
+  // 2. Vacant units (filtered by owner through properties join)
   const { data: vacantUnits } = await supabase
     .from("units")
     .select(
-      "id, name, current_rent, status, updated_at, property_id, properties(name)"
+      "id, name, current_rent, status, updated_at, property_id, properties!inner(name, owner_id)"
     )
-    .eq("status", "vacant");
+    .eq("status", "vacant")
+    .eq("properties.owner_id", user.id);
 
   if (vacantUnits) {
     for (const u of vacantUnits) {
@@ -80,8 +81,9 @@ export async function getNotifications(): Promise<Notification[]> {
   // 3. Possible rent increases (last increase > 15 months ago or never)
   const { data: occupiedUnits } = await supabase
     .from("units")
-    .select("id, name, current_rent, property_id, properties(name)")
-    .eq("status", "occupied");
+    .select("id, name, current_rent, property_id, properties!inner(name, owner_id)")
+    .eq("status", "occupied")
+    .eq("properties.owner_id", user.id);
 
   if (occupiedUnits) {
     const { data: recentIncreases } = await supabase

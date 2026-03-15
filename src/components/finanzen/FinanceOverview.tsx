@@ -6,13 +6,13 @@ export function FinanceOverview({ data }: { data: FinanceData }) {
     <div className="space-y-4">
       {/* Total rent */}
       <div className="rounded-xl border-[1.5px] border-border bg-card p-4 text-center">
-        <div className="text-[0.78rem] text-muted-foreground">
+        <div className="text-[0.85rem] text-muted-foreground">
           Gesamteinnahmen / Monat
         </div>
         <div className="mt-1 text-[2rem] font-extrabold text-success">
           {data.totalMonthlyRent.toLocaleString("de-DE")} €
         </div>
-        <div className="mt-1 text-[0.82rem] text-muted-foreground">
+        <div className="mt-1 text-[0.85rem] text-muted-foreground">
           {data.totalOccupied} von {data.totalUnits} Wohnungen vermietet
           {data.totalUnits - data.totalOccupied > 0 &&
             ` · ${data.totalUnits - data.totalOccupied} leer`}
@@ -36,7 +36,7 @@ export function FinanceOverview({ data }: { data: FinanceData }) {
               <div>
                 <div className="font-semibold text-[0.95rem]">{p.name}</div>
                 <div
-                  className={`text-[0.78rem] font-medium ${
+                  className={`text-[0.85rem] font-medium ${
                     p.occupiedUnits === p.totalUnits
                       ? "text-success"
                       : "text-warning"
@@ -49,7 +49,7 @@ export function FinanceOverview({ data }: { data: FinanceData }) {
                 <div className="font-bold text-[1.05rem]">
                   {p.totalRent.toLocaleString("de-DE")} €
                 </div>
-                <div className="text-[0.72rem] text-muted-foreground">
+                <div className="text-[0.8rem] text-muted-foreground">
                   /Monat
                 </div>
               </div>

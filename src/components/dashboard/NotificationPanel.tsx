@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import type { Notification } from "@/lib/data/notifications";
 import { FileText, Home, TrendingUp, Calendar } from "lucide-react";
 
@@ -33,7 +34,7 @@ export function NotificationPanel({
           onClick={onClose}
           className="text-sm font-medium text-primary hover:underline"
         >
-          Schließen
+          Alle gelesen
         </button>
       </div>
 
@@ -46,9 +47,10 @@ export function NotificationPanel({
           {notifications.map((n) => {
             const Icon = typeIcons[n.type];
             return (
-              <a
+              <Link
                 key={n.id}
                 href={n.link}
+                onClick={onClose}
                 className={`flex items-start gap-3 border-b border-border px-4 py-3 transition-colors hover:bg-muted/50 ${urgencyBg[n.urgency]}`}
               >
                 <div className="mt-0.5 flex-shrink-0">
@@ -60,7 +62,7 @@ export function NotificationPanel({
                     {n.message}
                   </div>
                 </div>
-              </a>
+              </Link>
             );
           })}
         </div>

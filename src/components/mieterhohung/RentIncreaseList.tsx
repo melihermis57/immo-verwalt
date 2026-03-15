@@ -53,7 +53,7 @@ const legalBasisLabels: Record<string, string> = {
   modernisierung: "Modernisierung",
 };
 
-export function RentIncreaseList({ increases }: { increases: RentIncrease[] }) {
+export function RentIncreaseList({ increases, ownerName = "Eigentümer" }: { increases: RentIncrease[]; ownerName?: string }) {
   if (increases.length === 0) {
     return (
       <div className="rounded-xl border-2 border-dashed border-border p-8 text-center text-muted-foreground">
@@ -66,13 +66,13 @@ export function RentIncreaseList({ increases }: { increases: RentIncrease[] }) {
   return (
     <div className="space-y-3">
       {increases.map((ri) => (
-        <RentIncreaseCard key={ri.id} ri={ri} />
+        <RentIncreaseCard key={ri.id} ri={ri} ownerName={ownerName} />
       ))}
     </div>
   );
 }
 
-function RentIncreaseCard({ ri }: { ri: RentIncrease }) {
+function RentIncreaseCard({ ri, ownerName }: { ri: RentIncrease; ownerName: string }) {
   const [loading, setLoading] = useState(false);
 
   const increase = ri.new_rent - ri.old_rent;
@@ -169,7 +169,7 @@ function RentIncreaseCard({ ri }: { ri: RentIncrease }) {
           {ri.status === "planned" && (
             <GenerateLetterButton
               data={{
-                senderName: "Eigentümer",
+                senderName: ownerName,
                 tenantName: `${ri.tenants.first_name} ${ri.tenants.last_name}`,
                 tenantAddress: ri.units.properties.name,
                 propertyAddress: ri.units.properties.name,

@@ -19,22 +19,29 @@ export function NotificationBell({
         setOpen(false);
       }
     }
+    function handleEscape(e: KeyboardEvent) {
+      if (e.key === "Escape") setOpen(false);
+    }
     if (open) {
       document.addEventListener("mousedown", handleClickOutside);
+      document.addEventListener("keydown", handleEscape);
     }
-    return () => document.removeEventListener("mousedown", handleClickOutside);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("keydown", handleEscape);
+    };
   }, [open]);
 
   return (
     <div ref={ref} className="relative">
       <button
         onClick={() => setOpen(!open)}
-        className="flex h-[42px] w-[42px] items-center justify-center rounded-lg border-[1.5px] border-border transition-colors hover:bg-muted"
+        className="flex min-h-[48px] min-w-[48px] items-center justify-center rounded-lg border-[1.5px] border-border transition-colors hover:bg-muted"
         aria-label={`${notifications.length} Benachrichtigungen`}
       >
         <Bell className="h-5 w-5 text-foreground" />
         {notifications.length > 0 && (
-          <span className="absolute -right-1 -top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-urgent px-1 text-[0.6rem] font-bold text-white">
+          <span className="absolute -right-1 -top-1 flex h-[20px] min-w-[20px] items-center justify-center rounded-full bg-urgent px-1 text-[0.75rem] font-bold text-white">
             {notifications.length}
           </span>
         )}
