@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { TrendingUp, Trash2 } from "lucide-react";
 import { updateRentIncreaseStatus, deleteRentIncrease } from "@/app/mieterhohung/actions";
+import { GenerateLetterButton } from "./GenerateLetterButton";
 
 type RentIncrease = {
   id: string;
@@ -146,22 +147,39 @@ function RentIncreaseCard({ ri }: { ri: RentIncrease }) {
       </div>
 
       {(ri.status === "planned" || ri.status === "sent") && (
-        <div className="mt-3 flex gap-2">
-          <button
-            onClick={handleStatusChange}
-            disabled={loading}
-            className="min-h-[40px] flex-1 rounded-lg bg-primary px-3 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
-          >
-            {loading ? "..." : nextStatusLabel[ri.status]}
-          </button>
-          {ri.status === "sent" && (
+        <div className="mt-3 space-y-2">
+          <div className="flex gap-2">
             <button
-              onClick={handleReject}
+              onClick={handleStatusChange}
               disabled={loading}
-              className="min-h-[40px] rounded-lg border border-urgent px-3 py-2 text-sm font-medium text-urgent hover:bg-urgent/10 disabled:opacity-50"
+              className="min-h-[40px] flex-1 rounded-lg bg-primary px-3 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
             >
-              Abgelehnt
+              {loading ? "..." : nextStatusLabel[ri.status]}
             </button>
+            {ri.status === "sent" && (
+              <button
+                onClick={handleReject}
+                disabled={loading}
+                className="min-h-[40px] rounded-lg border border-urgent px-3 py-2 text-sm font-medium text-urgent hover:bg-urgent/10 disabled:opacity-50"
+              >
+                Abgelehnt
+              </button>
+            )}
+          </div>
+          {ri.status === "planned" && (
+            <GenerateLetterButton
+              data={{
+                senderName: "Eigentümer",
+                tenantName: `${ri.tenants.first_name} ${ri.tenants.last_name}`,
+                tenantAddress: ri.units.properties.name,
+                propertyAddress: ri.units.properties.name,
+                unitName: ri.units.name,
+                oldRent: ri.old_rent,
+                newRent: ri.new_rent,
+                increaseDate: ri.increase_date,
+                legalBasis: ri.legal_basis || "mietspiegel",
+              }}
+            />
           )}
         </div>
       )}

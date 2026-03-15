@@ -28,6 +28,7 @@ export async function uploadDocumentAction(formData: FormData) {
     title: formData.get("title") as string,
     category: formData.get("category") as DocumentCategory,
     property_id: (formData.get("property_id") as string) || null,
+    tenant_id: (formData.get("tenant_id") as string) || null,
     file_path: filePath,
     file_size: file.size,
     mime_type: file.type,

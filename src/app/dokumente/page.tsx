@@ -20,7 +20,20 @@ export default async function DokumentePage({
   return (
     <AppShell title="Dokumente">
       <div className="space-y-4">
-        <UploadDialog properties={properties.map((p) => ({ id: p.id, name: p.name }))} />
+        <UploadDialog
+          properties={properties.map((p) => ({
+            id: p.id,
+            name: p.name,
+            tenants: (p.units || []).flatMap((u) =>
+              (u.tenants || []).map((t) => ({
+                id: t.id,
+                first_name: t.first_name,
+                last_name: t.last_name,
+                unitName: u.name,
+              }))
+            ),
+          }))}
+        />
         <Suspense fallback={null}>
           <CategoryFilter />
         </Suspense>

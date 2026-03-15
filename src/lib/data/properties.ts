@@ -16,7 +16,7 @@ export async function getProperties(): Promise<PropertyWithUnits[]> {
 
   const { data, error } = await supabase
     .from("properties")
-    .select("*, units(*)")
+    .select("*, units(*, tenants(*))")
     .eq("owner_id", user.id)
     .order("name");
 
