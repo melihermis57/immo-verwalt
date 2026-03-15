@@ -364,6 +364,7 @@ export interface Database {
           expense_date: string;
           notes: string | null;
           is_recoverable: boolean;
+          receipt_path: string | null;
           created_at: string;
         };
         Insert: {
@@ -376,6 +377,7 @@ export interface Database {
           expense_date: string;
           notes?: string | null;
           is_recoverable?: boolean;
+          receipt_path?: string | null;
         };
         Update: {
           category?: ExpenseCategory;
@@ -384,6 +386,7 @@ export interface Database {
           expense_date?: string;
           notes?: string | null;
           is_recoverable?: boolean;
+          receipt_path?: string | null;
         };
         Relationships: [
           {

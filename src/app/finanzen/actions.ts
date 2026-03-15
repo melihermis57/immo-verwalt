@@ -20,6 +20,7 @@ export async function addExpense(formData: FormData) {
   const propertyId = (formData.get("property_id") as string)?.trim() || null;
   const notes = (formData.get("notes") as string)?.trim() || null;
   const isRecoverable = formData.get("is_recoverable") === "true";
+  const receiptPath = (formData.get("receipt_path") as string)?.trim() || null;
 
   if (!title) throw new Error("Bezeichnung ist erforderlich");
   if (!amountStr || isNaN(Number(amountStr)) || Number(amountStr) <= 0) {
@@ -48,6 +49,7 @@ export async function addExpense(formData: FormData) {
     expense_date: expenseDate,
     notes,
     is_recoverable: isRecoverable,
+    receipt_path: receiptPath,
   });
 
   if (error) throw error;
@@ -68,6 +70,7 @@ export async function updateExpense(formData: FormData) {
   const propertyId = (formData.get("property_id") as string)?.trim() || null;
   const notes = (formData.get("notes") as string)?.trim() || null;
   const isRecoverable = formData.get("is_recoverable") === "true";
+  const receiptPath = (formData.get("receipt_path") as string)?.trim() || null;
 
   if (!id) throw new Error("ID fehlt");
   if (!title) throw new Error("Bezeichnung ist erforderlich");
@@ -93,6 +96,7 @@ export async function updateExpense(formData: FormData) {
       property_id: propertyId,
       notes,
       is_recoverable: isRecoverable,
+      receipt_path: receiptPath,
     })
     .eq("id", id)
     .eq("owner_id", user.id);
@@ -108,6 +112,14 @@ export async function deleteExpense(id: string) {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) throw new Error("Not authenticated");
 
+  // Fetch receipt_path before deleting
+  const { data: expense } = await supabase
+    .from("expenses")
+    .select("receipt_path")
+    .eq("id", id)
+    .eq("owner_id", user.id)
+    .single();
+
   const { error } = await supabase
     .from("expenses")
     .delete()
@@ -115,6 +127,41 @@ export async function deleteExpense(id: string) {
     .eq("owner_id", user.id);
 
   if (error) throw error;
+
+  // Clean up storage if receipt exists
+  if (expense?.receipt_path) {
+    await supabase.storage.from("documents").remove([expense.receipt_path]);
+  }
+
   revalidatePath("/finanzen");
   revalidatePath("/");
+}
+
+export async function removeReceipt(expenseId: string) {
+  if (!expenseId?.trim()) throw new Error("ID fehlt");
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) throw new Error("Not authenticated");
+
+  const { data: expense } = await supabase
+    .from("expenses")
+    .select("receipt_path")
+    .eq("id", expenseId)
+    .eq("owner_id", user.id)
+    .single();
+
+  if (!expense?.receipt_path) return;
+
+  // Delete from storage
+  await supabase.storage.from("documents").remove([expense.receipt_path]);
+
+  // Null out in DB
+  const { error } = await supabase
+    .from("expenses")
+    .update({ receipt_path: null })
+    .eq("id", expenseId)
+    .eq("owner_id", user.id);
+
+  if (error) throw error;
+  revalidatePath("/finanzen");
 }

@@ -8,15 +8,17 @@ import { Label } from "@/components/ui/label";
 import { addExpense } from "@/app/finanzen/actions";
 import { useToast } from "@/components/shared/Toast";
 import { CategoryGrid } from "@/components/finanzen/CategoryGrid";
+import { ReceiptUpload } from "@/components/finanzen/ReceiptUpload";
 import type { ExpenseCategory } from "@/types/database";
 
 type Property = { id: string; name: string };
 
-export function AddExpenseDialog({ properties }: { properties: Property[] }) {
+export function AddExpenseDialog({ properties, userId }: { properties: Property[]; userId: string }) {
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [category, setCategory] = useState<ExpenseCategory>("repair");
   const [isRecoverable, setIsRecoverable] = useState(false);
+  const [receiptPath, setReceiptPath] = useState("");
   const { showToast } = useToast();
 
   function handleCategoryChange(cat: ExpenseCategory, defaultRecoverable: boolean) {
@@ -33,6 +35,7 @@ export function AddExpenseDialog({ properties }: { properties: Property[] }) {
       setOpen(false);
       setCategory("repair");
       setIsRecoverable(false);
+      setReceiptPath("");
       showToast("Ausgabe wurde hinzugefügt");
     } catch (err) {
       showToast(err instanceof Error ? err.message : "Fehler beim Speichern", "error");
@@ -71,6 +74,7 @@ export function AddExpenseDialog({ properties }: { properties: Property[] }) {
             <form onSubmit={handleSubmit} className="space-y-4">
               <input type="hidden" name="category" value={category} />
               <input type="hidden" name="is_recoverable" value={isRecoverable ? "true" : "false"} />
+              <input type="hidden" name="receipt_path" value={receiptPath} />
 
               <div>
                 <Label htmlFor="exp-title" className="text-base font-semibold">
@@ -172,6 +176,8 @@ export function AddExpenseDialog({ properties }: { properties: Property[] }) {
                   className="mt-1 min-h-[48px] text-base"
                 />
               </div>
+
+              <ReceiptUpload userId={userId} onUpload={setReceiptPath} />
 
               <Button
                 type="submit"

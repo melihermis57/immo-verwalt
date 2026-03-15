@@ -8,16 +8,19 @@ import { Label } from "@/components/ui/label";
 import { updateExpense } from "@/app/finanzen/actions";
 import { useToast } from "@/components/shared/Toast";
 import { CategoryGrid } from "@/components/finanzen/CategoryGrid";
+import { ReceiptUpload } from "@/components/finanzen/ReceiptUpload";
+import { ReceiptPreview } from "@/components/finanzen/ReceiptPreview";
 import type { Expense } from "@/lib/data/expenses";
 import type { ExpenseCategory } from "@/types/database";
 
 type Property = { id: string; name: string };
 
-export function EditExpenseDialog({ expense, properties }: { expense: Expense; properties: Property[] }) {
+export function EditExpenseDialog({ expense, properties, userId }: { expense: Expense; properties: Property[]; userId: string }) {
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [category, setCategory] = useState<ExpenseCategory>(expense.category as ExpenseCategory);
   const [isRecoverable, setIsRecoverable] = useState(expense.is_recoverable);
+  const [receiptPath, setReceiptPath] = useState<string | null>(expense.receipt_path);
   const { showToast } = useToast();
 
   function handleCategoryChange(cat: ExpenseCategory, defaultRecoverable: boolean) {
@@ -74,6 +77,7 @@ export function EditExpenseDialog({ expense, properties }: { expense: Expense; p
               <input type="hidden" name="id" value={expense.id} />
               <input type="hidden" name="category" value={category} />
               <input type="hidden" name="is_recoverable" value={isRecoverable ? "true" : "false"} />
+              <input type="hidden" name="receipt_path" value={receiptPath ?? ""} />
 
               <div>
                 <Label htmlFor={`edit-title-${expense.id}`} className="text-base font-semibold">
@@ -176,6 +180,12 @@ export function EditExpenseDialog({ expense, properties }: { expense: Expense; p
                   className="mt-1 min-h-[48px] text-base"
                 />
               </div>
+
+              {receiptPath ? (
+                <ReceiptPreview expenseId={expense.id} path={receiptPath} onRemoved={() => setReceiptPath(null)} />
+              ) : (
+                <ReceiptUpload userId={userId} onUpload={setReceiptPath} />
+              )}
 
               <Button
                 type="submit"

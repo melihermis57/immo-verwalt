@@ -22,7 +22,7 @@ const categoryLabels: Record<string, string> = {
 
 type Property = { id: string; name: string };
 
-function ExpenseCard({ expense, properties }: { expense: Expense; properties: Property[] }) {
+function ExpenseCard({ expense, properties, userId }: { expense: Expense; properties: Property[]; userId: string }) {
   const [showDelete, setShowDelete] = useState(false);
   const [loading, setLoading] = useState(false);
   const { showToast } = useToast();
@@ -62,7 +62,7 @@ function ExpenseCard({ expense, properties }: { expense: Expense; properties: Pr
       <div className="shrink-0 text-right">
         <span className="font-bold text-urgent">-{expense.amount.toLocaleString("de-DE")} €</span>
       </div>
-      <EditExpenseDialog expense={expense} properties={properties} />
+      <EditExpenseDialog expense={expense} properties={properties} userId={userId} />
       <button
         onClick={() => setShowDelete(true)}
         className="flex min-h-[48px] min-w-[48px] shrink-0 items-center justify-center text-muted-foreground hover:text-urgent"
@@ -83,7 +83,7 @@ function ExpenseCard({ expense, properties }: { expense: Expense; properties: Pr
   );
 }
 
-export function ExpenseList({ expenses, properties }: { expenses: Expense[]; properties: Property[] }) {
+export function ExpenseList({ expenses, properties, userId }: { expenses: Expense[]; properties: Property[]; userId: string }) {
   if (expenses.length === 0) {
     return (
       <div className="rounded-xl border-2 border-dashed border-border p-6 text-center text-muted-foreground">
@@ -96,7 +96,7 @@ export function ExpenseList({ expenses, properties }: { expenses: Expense[]; pro
   return (
     <div className="space-y-2">
       {expenses.map((e) => (
-        <ExpenseCard key={e.id} expense={e} properties={properties} />
+        <ExpenseCard key={e.id} expense={e} properties={properties} userId={userId} />
       ))}
     </div>
   );

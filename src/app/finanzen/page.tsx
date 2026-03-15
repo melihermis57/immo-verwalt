@@ -48,9 +48,9 @@ export default async function FinanzenPage({
           nonRecoverableTotal={expenseData.nonRecoverableTotal}
         />
 
-        <AddExpenseDialog properties={properties} />
+        <AddExpenseDialog properties={properties} userId={user?.id ?? ""} />
 
-        <ExpenseList expenses={expenseData.expenses} properties={properties} />
+        <ExpenseList expenses={expenseData.expenses} properties={properties} userId={user?.id ?? ""} />
 
         <ExportButton data={financeData} />
       </div>

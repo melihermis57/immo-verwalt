@@ -8,6 +8,7 @@ export type Expense = {
   expense_date: string;
   notes: string | null;
   is_recoverable: boolean;
+  receipt_path: string | null;
   property_id: string | null;
   property?: { name: string } | null;
 };
@@ -36,7 +37,7 @@ export async function getExpenses(year?: number, month?: number): Promise<Expens
 
   const { data: expenses } = await supabase
     .from("expenses")
-    .select("id, title, amount, category, expense_date, notes, is_recoverable, property_id, property:properties(name)")
+    .select("id, title, amount, category, expense_date, notes, is_recoverable, receipt_path, property_id, property:properties(name)")
     .eq("owner_id", user.id)
     .gte("expense_date", startDate)
     .lt("expense_date", endDate)
