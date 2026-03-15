@@ -9,7 +9,7 @@ export async function addProperty(formData: FormData) {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) throw new Error("Not authenticated");
 
-  const { error } = await supabase.from("properties").insert({
+  const { data, error } = await supabase.from("properties").insert({
     owner_id: user.id,
     name: formData.get("name") as string,
     street: formData.get("street") as string,
@@ -17,17 +17,18 @@ export async function addProperty(formData: FormData) {
     city: formData.get("city") as string,
     type: formData.get("type") as PropertyType,
     notes: (formData.get("notes") as string) || null,
-  });
+  }).select("id").single();
 
   if (error) throw error;
   revalidatePath("/immobilien");
   revalidatePath("/");
+  return { id: data.id };
 }
 
 export async function addUnit(formData: FormData) {
   const supabase = await createClient();
 
-  const { error } = await supabase.from("units").insert({
+  const { data, error } = await supabase.from("units").insert({
     property_id: formData.get("property_id") as string,
     name: formData.get("name") as string,
     floor: formData.get("floor") ? Number(formData.get("floor")) : null,
@@ -35,11 +36,12 @@ export async function addUnit(formData: FormData) {
     rooms: formData.get("rooms") ? Number(formData.get("rooms")) : null,
     current_rent: formData.get("current_rent") ? Number(formData.get("current_rent")) : null,
     status: (formData.get("status") as UnitStatus) || "vacant",
-  });
+  }).select("id").single();
 
   if (error) throw error;
   revalidatePath(`/immobilien/${formData.get("property_id")}`);
   revalidatePath("/");
+  return { id: data.id };
 }
 
 export async function addTenant(formData: FormData) {

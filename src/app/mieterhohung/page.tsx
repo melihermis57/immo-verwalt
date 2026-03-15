@@ -1,6 +1,6 @@
 import { AppShell } from "@/components/layout/AppShell";
 import { getRentIncreases, getUnitsWithTenants } from "@/lib/data/rent-increases";
-import { RentIncreaseForm } from "@/components/mieterhohung/RentIncreaseForm";
+import { RentIncreaseWizard } from "@/components/mieterhohung/RentIncreaseWizard";
 import { RentIncreaseList } from "@/components/mieterhohung/RentIncreaseList";
 
 export default async function MieterhohungPage() {
@@ -12,7 +12,7 @@ export default async function MieterhohungPage() {
   return (
     <AppShell title="Mieterhöhung">
       <div className="space-y-6">
-        <RentIncreaseForm units={units} />
+        <RentIncreaseWizard units={units} />
         <RentIncreaseList increases={increases} />
       </div>
     </AppShell>

@@ -2,7 +2,7 @@ import { AppShell } from "@/components/layout/AppShell";
 import { FinanceOverview } from "@/components/finanzen/FinanceOverview";
 import { VacancyWarning } from "@/components/finanzen/VacancyWarning";
 import { ExportButton } from "@/components/finanzen/ExportButton";
-import { RentIncreaseForm } from "@/components/mieterhohung/RentIncreaseForm";
+import { RentIncreaseWizard } from "@/components/mieterhohung/RentIncreaseWizard";
 import { RentIncreaseList } from "@/components/mieterhohung/RentIncreaseList";
 import { getFinanceData } from "@/lib/data/finance";
 import { createClient } from "@/lib/supabase/server";
@@ -44,7 +44,7 @@ export default async function FinanzenPage() {
             MIETERHÖHUNG
           </div>
           <div className="space-y-4">
-            <RentIncreaseForm units={units} />
+            <RentIncreaseWizard units={units} />
             <RentIncreaseList increases={increases} ownerName={ownerName} />
           </div>
         </div>

@@ -4,6 +4,7 @@ import { QuickStats } from "@/components/dashboard/QuickStats";
 import { PropertyRow } from "@/components/dashboard/PropertyRow";
 import { UpcomingEvents } from "@/components/dashboard/UpcomingEvents";
 import { GlobalSearch } from "@/components/search/GlobalSearch";
+import { OnboardingCheck } from "@/components/onboarding/OnboardingCheck";
 import { getDashboardData, getPropertyAttentionItems } from "@/lib/data/dashboard";
 import { getNotifications } from "@/lib/data/notifications";
 
@@ -46,6 +47,7 @@ export default async function DashboardPage() {
       userName={data.firstName}
       notifications={notifications}
     >
+      <OnboardingCheck hasProperties={data.properties.length > 0}>
       <div className="space-y-4">
         {/* Global Search */}
         <GlobalSearch />
@@ -114,6 +116,7 @@ export default async function DashboardPage() {
           </div>
         )}
       </div>
+      </OnboardingCheck>
     </AppShell>
   );
 }
