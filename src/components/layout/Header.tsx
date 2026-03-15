@@ -17,7 +17,7 @@ export function Header({
   notifications,
 }: HeaderProps) {
   return (
-    <header className="sticky top-0 z-10 flex h-[56px] items-center justify-between bg-white px-4 shadow-sm">
+    <header className="sticky top-0 z-10 flex h-[56px] items-center justify-between bg-background px-4 shadow-sm">
       {showPortfolio && userName ? (
         <Link href="/einstellungen" className="transition-opacity hover:opacity-70">
           <div className="text-sm font-medium tracking-widest text-muted-foreground">

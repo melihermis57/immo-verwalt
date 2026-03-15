@@ -42,7 +42,7 @@ export default async function PropertyDetailPage({ params }: { params: Promise<{
 
           <div className="space-y-3">
             {property.units?.map((unit) => (
-              <UnitCard key={unit.id} unit={unit as never} propertyId={property.id} />
+              <UnitCard key={unit.id} unit={unit as import("@/components/immobilien/UnitCard").UnitCardUnit} propertyId={property.id} />
             ))}
           </div>
 

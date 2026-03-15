@@ -15,7 +15,7 @@ type Tenant = {
   contract_end: string | null;
 };
 
-type Unit = {
+export type UnitCardUnit = {
   id: string;
   name: string;
   floor: number | null;
@@ -38,7 +38,7 @@ const statusColors: Record<string, string> = {
   renovating: "bg-warning/10 text-warning",
 };
 
-export function UnitCard({ unit, propertyId }: { unit: Unit; propertyId: string }) {
+export function UnitCard({ unit, propertyId }: { unit: UnitCardUnit; propertyId: string }) {
   return (
     <div className="rounded-xl border border-border bg-card p-4">
       <div className="mb-2 flex items-center justify-between">

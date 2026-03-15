@@ -17,7 +17,7 @@ export function BottomNav() {
   const pathname = usePathname();
 
   return (
-    <nav className="fixed bottom-0 left-0 right-0 z-10 flex h-[72px] items-center justify-around border-t border-border bg-white">
+    <nav className="fixed bottom-0 left-0 right-0 z-10 flex h-[72px] items-center justify-around border-t border-border bg-background">
       {navItems.map((item) => {
         const isActive =
           item.href === "/"

@@ -44,8 +44,10 @@ export default async function KalenderPage({
 }) {
   const params = await searchParams;
   const now = new Date();
-  const year = Number(params.year ?? now.getFullYear());
-  const month = Number(params.month ?? now.getMonth() + 1);
+  const rawYear = Number(params.year ?? now.getFullYear());
+  const rawMonth = Number(params.month ?? now.getMonth() + 1);
+  const year = isNaN(rawYear) ? now.getFullYear() : rawYear;
+  const month = isNaN(rawMonth) || rawMonth < 1 || rawMonth > 12 ? now.getMonth() + 1 : rawMonth;
 
   const [events, properties] = await Promise.all([
     getEventsForMonth(year, month),

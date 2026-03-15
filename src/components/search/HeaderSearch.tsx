@@ -111,7 +111,7 @@ export function HeaderSearch() {
           className="fixed inset-x-0 top-0 z-50"
           style={{ animation: "searchSlideIn 200ms ease-out" }}
         >
-          <div className="flex h-[56px] items-center gap-2 bg-white px-3 shadow-sm">
+          <div className="flex h-[56px] items-center gap-2 bg-background px-3 shadow-sm">
             <Search className="h-5 w-5 flex-shrink-0 text-muted-foreground" />
             <input
               ref={inputRef}
