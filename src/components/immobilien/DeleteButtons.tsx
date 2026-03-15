@@ -39,6 +39,7 @@ function DeleteButton({
         onClick={() => setOpen(true)}
         className="flex min-h-[48px] min-w-[48px] items-center justify-center rounded-lg text-muted-foreground transition-colors hover:text-urgent"
         title="Löschen"
+        aria-label="Löschen"
       >
         <Trash2 className="h-5 w-5" />
       </button>

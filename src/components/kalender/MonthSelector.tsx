@@ -12,8 +12,10 @@ export function MonthSelector() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const now = new Date();
-  const year = Number(searchParams.get("year") ?? now.getFullYear());
-  const month = Number(searchParams.get("month") ?? now.getMonth() + 1);
+  const rawYear = Number(searchParams.get("year") ?? now.getFullYear());
+  const rawMonth = Number(searchParams.get("month") ?? now.getMonth() + 1);
+  const year = isNaN(rawYear) ? now.getFullYear() : rawYear;
+  const month = isNaN(rawMonth) || rawMonth < 1 || rawMonth > 12 ? now.getMonth() + 1 : rawMonth;
 
   const isCurrentMonth = year === now.getFullYear() && month === now.getMonth() + 1;
 

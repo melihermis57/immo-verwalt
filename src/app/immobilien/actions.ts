@@ -19,7 +19,7 @@ export async function addProperty(formData: FormData) {
   if (!street) throw new Error("Straße ist erforderlich");
   if (!zip_code) throw new Error("PLZ ist erforderlich");
   if (!city) throw new Error("Stadt ist erforderlich");
-  if (!["apartment", "house"].includes(type)) throw new Error("Ungültiger Immobilientyp");
+  if (!["apartment", "house", "multi_family", "commercial"].includes(type)) throw new Error("Ungültiger Immobilientyp");
 
   const { data, error } = await supabase.from("properties").insert({
     owner_id: user.id,
@@ -140,7 +140,7 @@ export async function updateProperty(id: string, formData: FormData) {
   if (!street) throw new Error("Straße ist erforderlich");
   if (!zip_code) throw new Error("PLZ ist erforderlich");
   if (!city) throw new Error("Stadt ist erforderlich");
-  if (!["apartment", "house"].includes(type)) throw new Error("Ungültiger Immobilientyp");
+  if (!["apartment", "house", "multi_family", "commercial"].includes(type)) throw new Error("Ungültiger Immobilientyp");
 
   const { error } = await supabase.from("properties").update({
     name,
@@ -206,14 +206,24 @@ export async function updateTenant(tenantId: string, propertyId: string, formDat
     .single();
   if (!tenant) throw new Error("Mieter nicht gefunden oder keine Berechtigung");
 
+  const firstName = (formData.get("first_name") as string)?.trim();
+  const lastName = (formData.get("last_name") as string)?.trim();
+  const moveInDate = (formData.get("move_in_date") as string)?.trim();
+  const contractStart = (formData.get("contract_start") as string)?.trim();
+
+  if (!firstName) throw new Error("Vorname ist erforderlich");
+  if (!lastName) throw new Error("Nachname ist erforderlich");
+  if (!moveInDate) throw new Error("Einzugsdatum ist erforderlich");
+  if (!contractStart) throw new Error("Vertragsbeginn ist erforderlich");
+
   const { error } = await supabase.from("tenants").update({
-    first_name: formData.get("first_name") as string,
-    last_name: formData.get("last_name") as string,
-    email: (formData.get("email") as string) || null,
-    phone: (formData.get("phone") as string) || null,
-    move_in_date: formData.get("move_in_date") as string,
-    contract_start: formData.get("contract_start") as string,
-    contract_end: (formData.get("contract_end") as string) || null,
+    first_name: firstName,
+    last_name: lastName,
+    email: (formData.get("email") as string)?.trim() || null,
+    phone: (formData.get("phone") as string)?.trim() || null,
+    move_in_date: moveInDate,
+    contract_start: contractStart,
+    contract_end: (formData.get("contract_end") as string)?.trim() || null,
   }).eq("id", tenantId).eq("owner_id", user.id);
   if (error) throw error;
   revalidatePath(`/immobilien/${propertyId}`);

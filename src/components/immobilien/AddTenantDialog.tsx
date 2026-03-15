@@ -27,13 +27,13 @@ export function AddTenantDialog({ unitId, propertyId, unitName }: { unitId: stri
 
   return (
     <>
-      <Button onClick={() => setOpen(true)} variant="outline" size="sm" className="min-h-[40px]">
+      <Button onClick={() => setOpen(true)} variant="outline" size="sm" className="min-h-[48px]">
         <UserPlus className="mr-1 h-4 w-4" />
         Mieter hinzufügen
       </Button>
 
       {open && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center">
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center" role="dialog" aria-modal="true" aria-label="Mieter hinzufügen">
           <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-t-2xl bg-background p-6 sm:rounded-2xl">
             <div className="mb-4 flex items-center justify-between">
               <h2 className="text-[1.5rem] font-bold">Mieter für {unitName}</h2>

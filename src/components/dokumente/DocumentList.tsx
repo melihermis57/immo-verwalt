@@ -81,6 +81,7 @@ function DocumentCard({ doc }: { doc: Document }) {
           disabled={downloading}
           className="flex min-h-[48px] min-w-[48px] items-center justify-center text-muted-foreground hover:text-primary"
           title="Herunterladen"
+          aria-label="Dokument herunterladen"
         >
           <Download className="h-5 w-5" />
         </button>
@@ -88,6 +89,7 @@ function DocumentCard({ doc }: { doc: Document }) {
           onClick={() => setShowDeleteDialog(true)}
           className="flex min-h-[48px] min-w-[48px] items-center justify-center text-muted-foreground hover:text-urgent"
           title="Löschen"
+          aria-label="Dokument löschen"
         >
           <Trash2 className="h-5 w-5" />
         </button>

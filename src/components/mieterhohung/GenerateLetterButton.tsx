@@ -6,6 +6,7 @@ import {
   generateRentIncreaseLetter,
   type RentIncreaseLetterData,
 } from "@/lib/pdf/rent-increase-letter";
+import { useToast } from "@/components/shared/Toast";
 
 type GenerateLetterButtonProps = {
   data: RentIncreaseLetterData;
@@ -13,6 +14,7 @@ type GenerateLetterButtonProps = {
 
 export function GenerateLetterButton({ data }: GenerateLetterButtonProps) {
   const [generating, setGenerating] = useState(false);
+  const { showToast } = useToast();
 
   async function handleGenerate() {
     setGenerating(true);
@@ -20,8 +22,9 @@ export function GenerateLetterButton({ data }: GenerateLetterButtonProps) {
       const doc = generateRentIncreaseLetter(data);
       const filename = `Mieterhoehung_${data.tenantName.replace(/\s+/g, "_")}_${data.increaseDate}.pdf`;
       doc.save(filename);
-    } catch (error) {
-      console.error("PDF generation failed:", error);
+      showToast("Brief wurde erstellt");
+    } catch {
+      showToast("Fehler beim Erstellen des Briefs", "error");
     } finally {
       setGenerating(false);
     }

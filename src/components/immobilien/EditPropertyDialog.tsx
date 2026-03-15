@@ -46,14 +46,15 @@ export function EditPropertyDialog({ property }: { property: Property }) {
     <>
       <button
         onClick={() => setOpen(true)}
-        className="flex min-h-[36px] min-w-[36px] items-center justify-center text-muted-foreground hover:text-primary"
+        className="flex min-h-[48px] min-w-[48px] items-center justify-center text-muted-foreground hover:text-primary"
         title="Bearbeiten"
+        aria-label="Immobilie bearbeiten"
       >
-        <Pencil className="h-4 w-4" />
+        <Pencil className="h-5 w-5" />
       </button>
 
       {open && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center">
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center" role="dialog" aria-modal="true" aria-label="Immobilie bearbeiten">
           <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-t-2xl bg-background p-6 sm:rounded-2xl">
             <div className="mb-4 flex items-center justify-between">
               <h2 className="text-[1.5rem] font-bold">Immobilie bearbeiten</h2>

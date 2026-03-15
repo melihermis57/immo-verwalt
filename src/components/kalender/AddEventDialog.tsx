@@ -44,7 +44,7 @@ export function AddEventDialog({ properties }: { properties: Array<{ id: string;
       </Button>
 
       {open && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center">
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center" role="dialog" aria-modal="true" aria-label="Neuer Termin">
           <div className="w-full max-w-lg rounded-t-2xl bg-background p-6 sm:rounded-2xl">
             <div className="mb-4 flex items-center justify-between">
               <h2 className="text-[1.5rem] font-bold">Neuer Termin</h2>

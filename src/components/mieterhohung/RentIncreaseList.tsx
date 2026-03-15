@@ -78,7 +78,7 @@ function RentIncreaseCard({ ri, ownerName }: { ri: RentIncrease; ownerName: stri
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
 
   const increase = ri.new_rent - ri.old_rent;
-  const percent = ((increase / ri.old_rent) * 100).toFixed(1);
+  const percent = ri.old_rent > 0 ? ((increase / ri.old_rent) * 100).toFixed(1) : "0.0";
 
   async function handleStatusChange() {
     const next = nextStatus[ri.status];
@@ -128,6 +128,7 @@ function RentIncreaseCard({ ri, ownerName }: { ri: RentIncrease; ownerName: stri
             disabled={loading}
             className="flex min-h-[48px] min-w-[48px] items-center justify-center text-muted-foreground hover:text-urgent"
             title="Löschen"
+            aria-label="Mieterhöhung löschen"
           >
             <Trash2 className="h-5 w-5" />
           </button>

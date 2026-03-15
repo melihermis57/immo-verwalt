@@ -29,7 +29,11 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
 
   const showToast = useCallback((message: string, type: ToastType = "success") => {
     const id = ++idRef.current;
-    setToasts((prev) => [...prev, { id, message, type }]);
+    setToasts((prev) => {
+      const next = [...prev, { id, message, type }];
+      // Limit to 5 visible toasts, remove oldest
+      return next.length > 5 ? next.slice(-5) : next;
+    });
   }, []);
 
   const removeToast = useCallback((id: number) => {
