@@ -30,7 +30,7 @@ ALTER TABLE expenses ADD COLUMN IF NOT EXISTS is_recoverable boolean DEFAULT fal
 -- RLS
 ALTER TABLE expenses ENABLE ROW LEVEL SECURITY;
 DO $$ BEGIN
-  CREATE POLICY "Users can CRUD own expenses" ON expenses FOR ALL USING (auth.uid() = owner_id);
+  CREATE POLICY "Users can CRUD own expenses" ON expenses FOR ALL USING (auth.uid() = owner_id) WITH CHECK (auth.uid() = owner_id);
 EXCEPTION WHEN duplicate_object THEN NULL;
 END $$;
 

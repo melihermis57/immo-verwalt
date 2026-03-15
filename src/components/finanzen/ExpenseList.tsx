@@ -44,11 +44,11 @@ function ExpenseCard({ expense, properties }: { expense: Expense; properties: Pr
       <Receipt className="h-5 w-5 shrink-0 text-urgent" />
       <div className="min-w-0 flex-1">
         <p className="truncate font-semibold">{expense.title}</p>
-        <div className="flex flex-wrap items-center gap-1.5 text-[0.85rem] text-muted-foreground">
-          <span className="rounded bg-muted px-1.5 py-0.5 text-[0.8rem]">
+        <div className="flex flex-wrap items-center gap-1.5 text-sm text-muted-foreground">
+          <span className="rounded bg-muted px-1.5 py-0.5 text-sm">
             {categoryLabels[expense.category] ?? expense.category}
           </span>
-          <span className={`rounded px-1.5 py-0.5 text-[0.8rem] font-medium ${
+          <span className={`rounded px-1.5 py-0.5 text-sm font-medium ${
             expense.is_recoverable
               ? "bg-success/15 text-success"
               : "bg-muted text-muted-foreground"

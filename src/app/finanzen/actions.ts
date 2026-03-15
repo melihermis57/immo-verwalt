@@ -103,6 +103,7 @@ export async function updateExpense(formData: FormData) {
 }
 
 export async function deleteExpense(id: string) {
+  if (!id?.trim()) throw new Error("ID fehlt");
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) throw new Error("Not authenticated");

@@ -42,7 +42,6 @@ export default async function FinanzenPage({
         </Suspense>
 
         <FinanceChart
-          properties={financeData.properties}
           totalIncome={financeData.totalMonthlyRent}
           totalExpenses={expenseData.totalExpenses}
           recoverableTotal={expenseData.recoverableTotal}

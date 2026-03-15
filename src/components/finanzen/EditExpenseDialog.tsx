@@ -56,6 +56,7 @@ export function EditExpenseDialog({ expense, properties }: { expense: Expense; p
           role="dialog"
           aria-modal="true"
           aria-label="Ausgabe bearbeiten"
+          onKeyDown={(e) => { if (e.key === "Escape") setOpen(false); }}
         >
           <div className="w-full max-w-lg rounded-t-2xl bg-background p-6 sm:rounded-2xl max-h-[90vh] overflow-y-auto">
             <div className="mb-4 flex items-center justify-between">
@@ -131,6 +132,7 @@ export function EditExpenseDialog({ expense, properties }: { expense: Expense; p
                   type="button"
                   role="switch"
                   aria-checked={isRecoverable}
+                  aria-label="Umlagefähig"
                   onClick={() => setIsRecoverable(!isRecoverable)}
                   className={`relative inline-flex h-8 w-14 shrink-0 items-center rounded-full transition-colors ${
                     isRecoverable ? "bg-success" : "bg-muted-foreground/30"
