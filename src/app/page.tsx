@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { AppShell } from "@/components/layout/AppShell";
 import { QuickStats } from "@/components/dashboard/QuickStats";
 import { PropertyRow } from "@/components/dashboard/PropertyRow";
@@ -66,12 +67,12 @@ export default async function DashboardPage() {
             {data.properties.length === 0 ? (
               <div className="rounded-xl border-2 border-dashed border-border p-8 text-center text-muted-foreground">
                 <p>Noch keine Immobilien angelegt.</p>
-                <a
+                <Link
                   href="/immobilien"
                   className="mt-2 inline-block font-semibold text-primary underline-offset-4 hover:underline"
                 >
                   Erste Immobilie hinzufügen
-                </a>
+                </Link>
               </div>
             ) : (
               data.properties.map((property) => {

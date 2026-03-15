@@ -25,6 +25,21 @@ const typeLabels: Record<string, string> = {
   custom: "Sonstiges",
 };
 
+function groupByDate(events: Event[]): Map<string, Event[]> {
+  const groups = new Map<string, Event[]>();
+  for (const event of events) {
+    const dateStr = new Date(event.event_date).toLocaleDateString("de-DE", {
+      weekday: "short",
+      day: "2-digit",
+      month: "long",
+    });
+    const group = groups.get(dateStr) || [];
+    group.push(event);
+    groups.set(dateStr, group);
+  }
+  return groups;
+}
+
 export function EventList({ events, emptyMessage }: { events: Event[]; emptyMessage?: string }) {
   if (events.length === 0) {
     return (
@@ -35,43 +50,35 @@ export function EventList({ events, emptyMessage }: { events: Event[]; emptyMess
     );
   }
 
-  let lastDate = "";
+  const grouped = groupByDate(events);
 
   return (
     <div className="space-y-2">
-      {events.map((event) => {
-        const Icon = typeIcons[event.event_type] ?? Calendar;
-        const dateStr = new Date(event.event_date).toLocaleDateString("de-DE", {
-          weekday: "short",
-          day: "2-digit",
-          month: "long",
-        });
-        const showDateHeader = dateStr !== lastDate;
-        lastDate = dateStr;
-
-        return (
-          <div key={event.id}>
-            {showDateHeader && (
-              <p className="mt-4 mb-2 text-sm font-semibold text-muted-foreground">{dateStr}</p>
-            )}
-            <div className="flex items-center gap-3 rounded-xl border border-border bg-card p-4">
-              <Icon className="h-5 w-5 shrink-0 text-primary" />
-              <div className="min-w-0 flex-1">
-                <p className="font-semibold">{event.title}</p>
-                <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                  <span className="rounded bg-muted px-1.5 py-0.5 text-xs">
-                    {typeLabels[event.event_type] ?? event.event_type}
-                  </span>
-                  {event.property?.name && <span>• {event.property.name}</span>}
+      {Array.from(grouped.entries()).map(([dateStr, dateEvents]) => (
+        <div key={dateStr}>
+          <p className="mt-4 mb-2 text-sm font-semibold text-muted-foreground">{dateStr}</p>
+          {dateEvents.map((event) => {
+            const Icon = typeIcons[event.event_type] ?? Calendar;
+            return (
+              <div key={event.id} className="mb-2 flex items-center gap-3 rounded-xl border border-border bg-card p-4">
+                <Icon className="h-5 w-5 shrink-0 text-primary" />
+                <div className="min-w-0 flex-1">
+                  <p className="font-semibold">{event.title}</p>
+                  <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                    <span className="rounded bg-muted px-1.5 py-0.5 text-xs">
+                      {typeLabels[event.event_type] ?? event.event_type}
+                    </span>
+                    {event.property?.name && <span>• {event.property.name}</span>}
+                  </div>
+                  {event.description && (
+                    <p className="mt-1 text-sm text-muted-foreground">{event.description}</p>
+                  )}
                 </div>
-                {event.description && (
-                  <p className="mt-1 text-sm text-muted-foreground">{event.description}</p>
-                )}
               </div>
-            </div>
-          </div>
-        );
-      })}
+            );
+          })}
+        </div>
+      ))}
     </div>
   );
 }

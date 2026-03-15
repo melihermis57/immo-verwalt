@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect, useCallback } from "react";
-import { Search, FileText, Calendar, User } from "lucide-react";
+import { Search, FileText, Calendar } from "lucide-react";
 import { searchGlobal, type SearchResult } from "@/lib/data/search";
 
 const categoryLabels: Record<string, string> = {
