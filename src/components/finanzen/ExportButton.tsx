@@ -50,20 +50,25 @@ export function ExportButton({ data }: { data: FinanceData }) {
   }
 
   return (
-    <div className="flex gap-2">
+    <div className="flex items-center justify-end gap-2">
+      <span className="text-[0.85rem] text-muted-foreground">Export:</span>
       <button
         onClick={handleExportCSV}
-        className="flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-xl border-[1.5px] border-border bg-card px-4 py-2 font-semibold text-primary transition-colors hover:bg-muted"
+        className="flex min-h-[48px] min-w-[48px] items-center justify-center gap-1 rounded-lg border border-border px-3 hover:bg-muted"
+        aria-label="Als CSV exportieren"
+        title="CSV Export"
       >
         <Download className="h-5 w-5" />
-        CSV Export
+        <span className="text-[0.85rem] font-medium">CSV</span>
       </button>
       <button
         onClick={handleExportPDF}
-        className="flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-xl border-[1.5px] border-border bg-card px-4 py-2 font-semibold text-primary transition-colors hover:bg-muted"
+        className="flex min-h-[48px] min-w-[48px] items-center justify-center gap-1 rounded-lg border border-border px-3 hover:bg-muted"
+        aria-label="Als PDF exportieren"
+        title="PDF Export"
       >
         <Download className="h-5 w-5" />
-        PDF Export
+        <span className="text-[0.85rem] font-medium">PDF</span>
       </button>
     </div>
   );

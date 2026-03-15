@@ -3,6 +3,7 @@ export type UnitStatus = "vacant" | "occupied" | "renovating";
 export type DocumentCategory = "contract" | "invoice" | "correspondence" | "insurance" | "tax" | "other";
 export type RentIncreaseStatus = "planned" | "sent" | "accepted" | "rejected";
 export type EventType = "maintenance" | "contract_expiry" | "rent_increase" | "inspection" | "custom";
+export type ExpenseCategory = "repair" | "insurance" | "tax" | "management" | "maintenance" | "utilities" | "energy" | "financing" | "other";
 
 export interface Database {
   public: {
@@ -352,6 +353,55 @@ export interface Database {
           }
         ];
       };
+      expenses: {
+        Row: {
+          id: string;
+          owner_id: string;
+          property_id: string | null;
+          category: ExpenseCategory;
+          title: string;
+          amount: number;
+          expense_date: string;
+          notes: string | null;
+          is_recoverable: boolean;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          owner_id: string;
+          property_id?: string | null;
+          category: ExpenseCategory;
+          title: string;
+          amount: number;
+          expense_date: string;
+          notes?: string | null;
+          is_recoverable?: boolean;
+        };
+        Update: {
+          category?: ExpenseCategory;
+          title?: string;
+          amount?: number;
+          expense_date?: string;
+          notes?: string | null;
+          is_recoverable?: boolean;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "expenses_owner_id_fkey";
+            columns: ["owner_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "expenses_property_id_fkey";
+            columns: ["property_id"];
+            isOneToOne: false;
+            referencedRelation: "properties";
+            referencedColumns: ["id"];
+          }
+        ];
+      };
     };
     Views: Record<string, never>;
     Functions: Record<string, never>;
@@ -361,6 +411,7 @@ export interface Database {
       document_category: DocumentCategory;
       rent_increase_status: RentIncreaseStatus;
       event_type: EventType;
+      expense_category: ExpenseCategory;
     };
     CompositeTypes: Record<string, never>;
   };

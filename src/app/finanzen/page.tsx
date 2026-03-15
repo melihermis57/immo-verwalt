@@ -1,53 +1,59 @@
+import { Suspense } from "react";
 import { AppShell } from "@/components/layout/AppShell";
-import { FinanceOverview } from "@/components/finanzen/FinanceOverview";
-import { VacancyWarning } from "@/components/finanzen/VacancyWarning";
+import { FinanceChart } from "@/components/finanzen/FinanceChart";
 import { ExportButton } from "@/components/finanzen/ExportButton";
-import { RentIncreaseWizard } from "@/components/mieterhohung/RentIncreaseWizard";
-import { RentIncreaseList } from "@/components/mieterhohung/RentIncreaseList";
+import { AddExpenseDialog } from "@/components/finanzen/AddExpenseDialog";
+import { ExpenseList } from "@/components/finanzen/ExpenseList";
+import { ExpenseMonthSelector } from "@/components/finanzen/ExpenseMonthSelector";
 import { getFinanceData } from "@/lib/data/finance";
+import { getExpenses } from "@/lib/data/expenses";
 import { createClient } from "@/lib/supabase/server";
-import {
-  getRentIncreases,
-  getUnitsWithTenants,
-} from "@/lib/data/rent-increases";
 
-export default async function FinanzenPage() {
+export default async function FinanzenPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ year?: string; month?: string }>;
+}) {
+  const params = await searchParams;
+  const now = new Date();
+  const rawYear = Number(params.year ?? now.getFullYear());
+  const rawMonth = Number(params.month ?? now.getMonth() + 1);
+  const year = isNaN(rawYear) ? now.getFullYear() : rawYear;
+  const month = isNaN(rawMonth) || rawMonth < 1 || rawMonth > 12 ? now.getMonth() + 1 : rawMonth;
+
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
 
-  const [financeData, increases, units, profileRes] = await Promise.all([
+  const [financeData, expenseData, propertiesRes] = await Promise.all([
     getFinanceData(),
-    getRentIncreases(),
-    getUnitsWithTenants(),
+    getExpenses(year, month),
     user
-      ? supabase.from("profiles").select("first_name, last_name").eq("id", user.id).single()
+      ? supabase.from("properties").select("id, name").eq("owner_id", user.id).order("name")
       : Promise.resolve({ data: null }),
   ]);
 
-  const ownerName = profileRes.data
-    ? `${profileRes.data.first_name || ""} ${profileRes.data.last_name || ""}`.trim()
-    : "Eigentümer";
+  const properties = (propertiesRes.data ?? []) as { id: string; name: string }[];
 
   return (
     <AppShell title="Finanzen">
-      <div className="space-y-6">
-        <FinanceOverview data={financeData} />
+      <div className="space-y-4">
+        <Suspense fallback={<div className="h-[52px] animate-pulse rounded-xl bg-muted" />}>
+          <ExpenseMonthSelector />
+        </Suspense>
+
+        <FinanceChart
+          properties={financeData.properties}
+          totalIncome={financeData.totalMonthlyRent}
+          totalExpenses={expenseData.totalExpenses}
+          recoverableTotal={expenseData.recoverableTotal}
+          nonRecoverableTotal={expenseData.nonRecoverableTotal}
+        />
+
+        <AddExpenseDialog properties={properties} />
+
+        <ExpenseList expenses={expenseData.expenses} properties={properties} />
 
         <ExportButton data={financeData} />
-
-        {financeData.vacancies.length > 0 && (
-          <VacancyWarning vacancies={financeData.vacancies} />
-        )}
-
-        <div>
-          <div className="mb-2 text-[0.8rem] font-semibold tracking-widest text-muted-foreground">
-            MIETERHÖHUNG
-          </div>
-          <div className="space-y-4">
-            <RentIncreaseWizard units={units} />
-            <RentIncreaseList increases={increases} ownerName={ownerName} />
-          </div>
-        </div>
       </div>
     </AppShell>
   );
