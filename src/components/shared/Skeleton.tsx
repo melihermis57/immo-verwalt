@@ -18,7 +18,7 @@ export function CardSkeleton() {
 
 export function DashboardSkeleton() {
   return (
-    <div className="space-y-4" aria-label="Wird geladen...">
+    <div className="space-y-4" role="status" aria-label="Wird geladen...">
       {/* Quick Stats */}
       <div className="grid grid-cols-2 gap-3">
         <Skeleton className="h-24 rounded-xl" />
@@ -42,7 +42,7 @@ export function DashboardSkeleton() {
 
 export function ListSkeleton({ count = 3 }: { count?: number }) {
   return (
-    <div className="space-y-3" aria-label="Wird geladen...">
+    <div className="space-y-3" role="status" aria-label="Wird geladen...">
       <Skeleton className="h-12 w-full rounded-xl" />
       {Array.from({ length: count }).map((_, i) => (
         <CardSkeleton key={i} />

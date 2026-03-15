@@ -32,20 +32,20 @@ export function MonthSelector() {
   return (
     <div className="space-y-2">
       <div className="flex items-center justify-between rounded-xl bg-card p-3">
-        <button onClick={() => navigate(-1)} className="min-h-[48px] min-w-[48px] flex items-center justify-center rounded-lg hover:bg-muted">
+        <button onClick={() => navigate(-1)} aria-label="Vorheriger Monat" className="min-h-[48px] min-w-[48px] flex items-center justify-center rounded-lg hover:bg-muted">
           <ChevronLeft className="h-6 w-6" />
         </button>
         <span className="text-lg font-semibold">
           {monthNames[month - 1]} {year}
         </span>
-        <button onClick={() => navigate(1)} className="min-h-[48px] min-w-[48px] flex items-center justify-center rounded-lg hover:bg-muted">
+        <button onClick={() => navigate(1)} aria-label="Nächster Monat" className="min-h-[48px] min-w-[48px] flex items-center justify-center rounded-lg hover:bg-muted">
           <ChevronRight className="h-6 w-6" />
         </button>
       </div>
       {!isCurrentMonth && (
         <button
           onClick={goToToday}
-          className="w-full min-h-[40px] rounded-lg border-[1.5px] border-primary px-4 py-2 font-semibold text-primary transition-colors hover:bg-primary/5"
+          className="w-full min-h-[48px] rounded-lg border-[1.5px] border-primary px-4 py-2 font-semibold text-primary transition-colors hover:bg-primary/5"
         >
           Zurück zu heute
         </button>

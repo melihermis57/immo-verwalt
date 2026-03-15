@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback, createContext, useContext } from "react";
+import { useState, useEffect, useCallback, useRef, createContext, useContext } from "react";
 import { CheckCircle, XCircle, X } from "lucide-react";
 
 type ToastType = "success" | "error";
@@ -23,13 +23,12 @@ export function useToast() {
   return useContext(ToastContext);
 }
 
-let toastIdCounter = 0;
-
 export function ToastProvider({ children }: { children: React.ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
+  const idRef = useRef(0);
 
   const showToast = useCallback((message: string, type: ToastType = "success") => {
-    const id = ++toastIdCounter;
+    const id = ++idRef.current;
     setToasts((prev) => [...prev, { id, message, type }]);
   }, []);
 
@@ -40,7 +39,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   return (
     <ToastContext.Provider value={{ showToast }}>
       {children}
-      <div className="fixed bottom-[88px] left-0 right-0 z-50 flex flex-col items-center gap-2 px-4">
+      <div className="fixed bottom-[88px] left-0 right-0 z-50 flex flex-col items-center gap-2 px-4" aria-live="polite" aria-atomic="false">
         {toasts.map((toast) => (
           <ToastItem key={toast.id} toast={toast} onRemove={removeToast} />
         ))}
@@ -62,13 +61,13 @@ function ToastItem({ toast, onRemove }: { toast: Toast; onRemove: (id: number) =
     <div
       className={`flex w-full max-w-sm items-center gap-3 rounded-xl ${bgColor} px-4 py-3 text-white shadow-lg`}
       style={{ animation: "toastSlideUp 300ms ease-out" }}
-      role="alert"
+      role={toast.type === "error" ? "alert" : "status"}
     >
       <Icon className="h-5 w-5 flex-shrink-0" />
       <p className="flex-1 font-medium">{toast.message}</p>
       <button
         onClick={() => onRemove(toast.id)}
-        className="flex min-h-[36px] min-w-[36px] items-center justify-center rounded-lg transition-colors hover:bg-white/20"
+        className="flex min-h-[48px] min-w-[48px] items-center justify-center rounded-lg transition-colors hover:bg-white/20"
       >
         <X className="h-4 w-4" />
       </button>
