@@ -7,6 +7,43 @@ export type DashboardAlert = {
   link: string;
 };
 
+export type AttentionItem = {
+  type: "vacancy" | "contract_expiry" | "rent_increase";
+  message: string;
+};
+
+export function getPropertyAttentionItems(
+  units: PropertyWithUnits["units"]
+): AttentionItem[] {
+  const items: AttentionItem[] = [];
+
+  for (const unit of units) {
+    if (unit.status === "vacant") {
+      items.push({
+        type: "vacancy",
+        message: `${unit.name || "Einheit"} leer`,
+      });
+    }
+    if (unit.tenants) {
+      for (const t of unit.tenants) {
+        if (t.contract_end) {
+          const daysLeft = Math.ceil(
+            (new Date(t.contract_end).getTime() - Date.now()) /
+              (1000 * 60 * 60 * 24)
+          );
+          if (daysLeft > 0 && daysLeft <= 90) {
+            items.push({
+              type: "contract_expiry",
+              message: `Vertrag ${t.first_name || ""} ${t.last_name || ""} (${daysLeft} Tage)`,
+            });
+          }
+        }
+      }
+    }
+  }
+  return items;
+}
+
 type DashboardEvent = {
   id: string;
   title: string;
