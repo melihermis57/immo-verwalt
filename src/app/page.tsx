@@ -4,14 +4,17 @@ import { QuickStats } from "@/components/dashboard/QuickStats";
 import { PropertyRow } from "@/components/dashboard/PropertyRow";
 import { UpcomingEvents } from "@/components/dashboard/UpcomingEvents";
 
+import { VacancyWarning } from "@/components/finanzen/VacancyWarning";
 import { OnboardingCheck } from "@/components/onboarding/OnboardingCheck";
 import { getDashboardData, getPropertyAttentionItems } from "@/lib/data/dashboard";
+import { getFinanceData } from "@/lib/data/finance";
 import { getNotifications } from "@/lib/data/notifications";
 
 export default async function DashboardPage() {
-  const [data, notifications] = await Promise.all([
+  const [data, notifications, financeData] = await Promise.all([
     getDashboardData(),
     getNotifications(),
+    getFinanceData(),
   ]);
 
   if (!data) {
@@ -57,9 +60,12 @@ export default async function DashboardPage() {
           propertyCount={data.properties.length}
         />
 
+        {/* Vacancy Warning */}
+        <VacancyWarning vacancies={financeData.vacancies} />
+
         {/* Properties */}
         <div>
-          <div className="mb-2 text-[0.8rem] font-semibold tracking-widest text-muted-foreground">
+          <div className="mb-2 text-sm font-semibold tracking-widest text-muted-foreground">
             IMMOBILIEN
           </div>
           <div className="space-y-2">
@@ -106,7 +112,7 @@ export default async function DashboardPage() {
         {/* Upcoming Events */}
         {data.upcomingEvents.length > 0 && (
           <div>
-            <div className="mb-2 text-[0.8rem] font-semibold tracking-widest text-muted-foreground">
+            <div className="mb-2 text-sm font-semibold tracking-widest text-muted-foreground">
               NÄCHSTE TERMINE
             </div>
             <UpcomingEvents events={data.upcomingEvents} />

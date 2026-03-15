@@ -4,6 +4,7 @@ import { UnitCard } from "@/components/immobilien/UnitCard";
 import { AddUnitDialog } from "@/components/immobilien/AddUnitDialog";
 import { EditPropertyDialog } from "@/components/immobilien/EditPropertyDialog";
 import { DeletePropertyButton } from "@/components/immobilien/DeleteButtons";
+import { NebenkostenWizard } from "@/components/nebenkostenabrechnung/NebenkostenWizard";
 import { notFound } from "next/navigation";
 import { MapPin } from "lucide-react";
 
@@ -48,6 +49,12 @@ export default async function PropertyDetailPage({ params }: { params: Promise<{
           <div className="mt-4">
             <AddUnitDialog propertyId={property.id} />
           </div>
+        </div>
+
+        {/* Nebenkostenabrechnung */}
+        <div>
+          <h2 className="mb-3 text-[1.5rem] font-bold">Abrechnung</h2>
+          <NebenkostenWizard propertyId={property.id} propertyName={property.name} />
         </div>
       </div>
     </AppShell>
