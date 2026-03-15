@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { uploadDocumentAction } from "@/app/dokumente/actions";
+import { useToast } from "@/components/shared/Toast";
 
 const categories = [
   { value: "contract", label: "Vertrag" },
@@ -39,6 +40,7 @@ export function UploadDialog({
   const [dragging, setDragging] = useState(false);
   const [selectedPropertyId, setSelectedPropertyId] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const { showToast } = useToast();
 
   const selectedProperty = properties.find((p) => p.id === selectedPropertyId);
   const tenants = selectedProperty?.tenants || [];
@@ -102,6 +104,7 @@ export function UploadDialog({
       }
       await uploadDocumentAction(formData);
       resetAndClose();
+      showToast("Dokument wurde hochgeladen");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Fehler beim Upload");
     } finally {

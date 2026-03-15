@@ -4,25 +4,31 @@ import { useState } from "react";
 import { Trash2 } from "lucide-react";
 import { deleteProperty, deleteUnit, deleteTenant } from "@/app/immobilien/actions";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
+import { useToast } from "@/components/shared/Toast";
 
 function DeleteButton({
   onConfirm,
   dialogTitle,
   dialogMessage,
+  successMessage,
 }: {
   onConfirm: () => Promise<void>;
   dialogTitle: string;
   dialogMessage: string;
+  successMessage: string;
 }) {
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
+  const { showToast } = useToast();
 
   async function handleConfirm() {
     setLoading(true);
     try {
       await onConfirm();
       setOpen(false);
+      showToast(successMessage);
     } catch {
+      showToast("Fehler beim Löschen", "error");
       setLoading(false);
     }
   }
@@ -54,6 +60,7 @@ export function DeletePropertyButton({ propertyId }: { propertyId: string }) {
       onConfirm={() => deleteProperty(propertyId)}
       dialogTitle="Immobilie löschen?"
       dialogMessage="Alle zugehörigen Einheiten, Mieter und Dokumente werden ebenfalls gelöscht. Diese Aktion kann nicht rückgängig gemacht werden."
+      successMessage="Immobilie wurde gelöscht"
     />
   );
 }
@@ -64,6 +71,7 @@ export function DeleteUnitButton({ unitId, propertyId }: { unitId: string; prope
       onConfirm={() => deleteUnit(unitId, propertyId)}
       dialogTitle="Einheit löschen?"
       dialogMessage="Alle zugehörigen Mieterdaten werden ebenfalls gelöscht. Diese Aktion kann nicht rückgängig gemacht werden."
+      successMessage="Einheit wurde gelöscht"
     />
   );
 }
@@ -74,6 +82,7 @@ export function DeleteTenantButton({ tenantId, propertyId }: { tenantId: string;
       onConfirm={() => deleteTenant(tenantId, propertyId)}
       dialogTitle="Mieter entfernen?"
       dialogMessage="Die Mieterdaten werden dauerhaft gelöscht. Diese Aktion kann nicht rückgängig gemacht werden."
+      successMessage="Mieter wurde entfernt"
     />
   );
 }

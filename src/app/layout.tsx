@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Geist } from "next/font/google";
+import { ToastProvider } from "@/components/shared/Toast";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -18,7 +19,9 @@ export default function RootLayout({
 }) {
   return (
     <html lang="de">
-      <body className={geistSans.className}>{children}</body>
+      <body className={geistSans.className}>
+        <ToastProvider>{children}</ToastProvider>
+      </body>
     </html>
   );
 }

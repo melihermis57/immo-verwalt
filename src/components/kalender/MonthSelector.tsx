@@ -15,6 +15,8 @@ export function MonthSelector() {
   const year = Number(searchParams.get("year") ?? now.getFullYear());
   const month = Number(searchParams.get("month") ?? now.getMonth() + 1);
 
+  const isCurrentMonth = year === now.getFullYear() && month === now.getMonth() + 1;
+
   function navigate(dir: -1 | 1) {
     let newMonth = month + dir;
     let newYear = year;
@@ -23,17 +25,31 @@ export function MonthSelector() {
     router.push(`/kalender?year=${newYear}&month=${newMonth}`);
   }
 
+  function goToToday() {
+    router.push("/kalender");
+  }
+
   return (
-    <div className="flex items-center justify-between rounded-xl bg-card p-3">
-      <button onClick={() => navigate(-1)} className="min-h-[48px] min-w-[48px] flex items-center justify-center rounded-lg hover:bg-muted">
-        <ChevronLeft className="h-6 w-6" />
-      </button>
-      <span className="text-lg font-semibold">
-        {monthNames[month - 1]} {year}
-      </span>
-      <button onClick={() => navigate(1)} className="min-h-[48px] min-w-[48px] flex items-center justify-center rounded-lg hover:bg-muted">
-        <ChevronRight className="h-6 w-6" />
-      </button>
+    <div className="space-y-2">
+      <div className="flex items-center justify-between rounded-xl bg-card p-3">
+        <button onClick={() => navigate(-1)} className="min-h-[48px] min-w-[48px] flex items-center justify-center rounded-lg hover:bg-muted">
+          <ChevronLeft className="h-6 w-6" />
+        </button>
+        <span className="text-lg font-semibold">
+          {monthNames[month - 1]} {year}
+        </span>
+        <button onClick={() => navigate(1)} className="min-h-[48px] min-w-[48px] flex items-center justify-center rounded-lg hover:bg-muted">
+          <ChevronRight className="h-6 w-6" />
+        </button>
+      </div>
+      {!isCurrentMonth && (
+        <button
+          onClick={goToToday}
+          className="w-full min-h-[40px] rounded-lg border-[1.5px] border-primary px-4 py-2 font-semibold text-primary transition-colors hover:bg-primary/5"
+        >
+          Zurück zu heute
+        </button>
+      )}
     </div>
   );
 }

@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { addProperty } from "@/app/immobilien/actions";
+import { useToast } from "@/components/shared/Toast";
 
 const propertyTypes = [
   { value: "apartment", label: "Wohnung" },
@@ -16,6 +17,7 @@ const propertyTypes = [
 export function PropertyForm({ onSuccess }: { onSuccess?: () => void }) {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const { showToast } = useToast();
 
   async function handleSubmit(formData: FormData) {
     setLoading(true);
@@ -23,6 +25,7 @@ export function PropertyForm({ onSuccess }: { onSuccess?: () => void }) {
     try {
       await addProperty(formData);
       onSuccess?.();
+      showToast("Immobilie wurde hinzugefügt");
     } catch {
       setError("Fehler beim Speichern. Bitte versuchen Sie es erneut.");
     } finally {

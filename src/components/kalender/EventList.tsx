@@ -1,4 +1,5 @@
 import { Calendar, Wrench, FileText, TrendingUp, Search, Star } from "lucide-react";
+import { DeleteEventButton } from "./EventCard";
 
 type Event = {
   id: string;
@@ -74,6 +75,7 @@ export function EventList({ events, emptyMessage }: { events: Event[]; emptyMess
                     <p className="mt-1 text-[0.85rem] text-muted-foreground">{event.description}</p>
                   )}
                 </div>
+                <DeleteEventButton eventId={event.id} />
               </div>
             );
           })}

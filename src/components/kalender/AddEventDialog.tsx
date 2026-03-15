@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { addEventAction } from "@/app/kalender/actions";
+import { useToast } from "@/components/shared/Toast";
 
 const eventTypes = [
   { value: "maintenance", label: "Wartung" },
@@ -19,6 +20,7 @@ export function AddEventDialog({ properties }: { properties: Array<{ id: string;
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const { showToast } = useToast();
 
   async function handleSubmit(formData: FormData) {
     setLoading(true);
@@ -26,6 +28,7 @@ export function AddEventDialog({ properties }: { properties: Array<{ id: string;
     try {
       await addEventAction(formData);
       setOpen(false);
+      showToast("Termin wurde erstellt");
     } catch {
       setError("Fehler beim Speichern.");
     } finally {

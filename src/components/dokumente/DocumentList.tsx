@@ -4,6 +4,7 @@ import { useState } from "react";
 import { FileText, Download, Trash2 } from "lucide-react";
 import { getDocumentDownloadUrl, deleteDocumentAction } from "@/app/dokumente/actions";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
+import { useToast } from "@/components/shared/Toast";
 
 const categoryLabels: Record<string, string> = {
   contract: "Vertrag",
@@ -35,6 +36,7 @@ function DocumentCard({ doc }: { doc: Document }) {
   const [downloading, setDownloading] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
+  const { showToast } = useToast();
 
   async function handleDownload() {
     setDownloading(true);
@@ -42,7 +44,7 @@ function DocumentCard({ doc }: { doc: Document }) {
       const url = await getDocumentDownloadUrl(doc.file_path);
       window.open(url, "_blank");
     } catch {
-      alert("Fehler beim Herunterladen.");
+      showToast("Fehler beim Herunterladen", "error");
     } finally {
       setDownloading(false);
     }
@@ -53,8 +55,9 @@ function DocumentCard({ doc }: { doc: Document }) {
     try {
       await deleteDocumentAction(doc.id, doc.file_path);
       setShowDeleteDialog(false);
+      showToast("Dokument wurde gelöscht");
     } catch {
-      alert("Fehler beim Löschen.");
+      showToast("Fehler beim Löschen", "error");
       setDeleting(false);
     }
   }
