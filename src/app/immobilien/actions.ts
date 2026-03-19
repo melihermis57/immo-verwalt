@@ -21,6 +21,8 @@ export async function addProperty(formData: FormData) {
   if (!city) throw new Error("Stadt ist erforderlich");
   if (!["apartment", "house", "multi_family", "commercial"].includes(type)) throw new Error("Ungültiger Immobilientyp");
 
+  const tight_housing_market = formData.get("tight_housing_market") === "on";
+
   const { data, error } = await supabase.from("properties").insert({
     owner_id: user.id,
     name,
@@ -29,6 +31,7 @@ export async function addProperty(formData: FormData) {
     city,
     type,
     notes: (formData.get("notes") as string)?.trim() || null,
+    tight_housing_market,
   }).select("id").single();
 
   if (error) throw error;
@@ -142,6 +145,8 @@ export async function updateProperty(id: string, formData: FormData) {
   if (!city) throw new Error("Stadt ist erforderlich");
   if (!["apartment", "house", "multi_family", "commercial"].includes(type)) throw new Error("Ungültiger Immobilientyp");
 
+  const tight_housing_market = formData.get("tight_housing_market") === "on";
+
   const { error } = await supabase.from("properties").update({
     name,
     street,
@@ -149,6 +154,7 @@ export async function updateProperty(id: string, formData: FormData) {
     city,
     type,
     notes: (formData.get("notes") as string)?.trim() || null,
+    tight_housing_market,
   }).eq("id", id).eq("owner_id", user.id);
   if (error) throw error;
   revalidatePath(`/immobilien/${id}`);

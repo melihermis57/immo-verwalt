@@ -14,13 +14,16 @@ export type RentIncreaseLetterData = {
   newRent: number;
   increaseDate: string;
   legalBasis: string;
+  consentDeadline?: string; // Überlegungsfrist end date
+  modernisierungCosts?: number;
+  modernisierungDescription?: string;
 };
 
 const legalBasisLabels: Record<string, string> = {
-  mietspiegel: "den Mietspiegel der Gemeinde",
-  gutachten: "ein Sachverständigengutachten",
-  vergleichswohnungen: "drei Vergleichswohnungen",
-  modernisierung: "durchgeführte Modernisierungsmaßnahmen",
+  mietspiegel: "den qualifizierten Mietspiegel der Gemeinde gemäß § 558c BGB",
+  gutachten: "ein Sachverständigengutachten gemäß § 558a Abs. 2 Nr. 1 BGB",
+  vergleichswohnungen: "die Benennung von Vergleichswohnungen gemäß § 558a Abs. 2 Nr. 3 BGB",
+  modernisierung: "durchgeführte Modernisierungsmaßnahmen gemäß § 559 BGB",
 };
 
 export function generateRentIncreaseLetter(
@@ -71,11 +74,10 @@ export function generateRentIncreaseLetter(
   y += 10;
 
   // Betreff
-  addText(
-    "Mieterhöhungsverlangen gemäß § 558 BGB",
-    13,
-    { bold: true }
-  );
+  const betreff = data.legalBasis === "modernisierung"
+    ? "Mieterhöhung nach Modernisierung gemäß § 559 BGB"
+    : "Mieterhöhungsverlangen gemäß § 558 BGB";
+  addText(betreff, 13, { bold: true });
   y += 5;
 
   // Anrede
@@ -133,11 +135,30 @@ export function generateRentIncreaseLetter(
   );
   y += 3;
 
-  addText(
-    `Gemäß § 558b BGB bitte ich Sie, der Mieterhöhung bis zum Ablauf des zweiten Kalendermonats nach Zugang dieses Schreibens zuzustimmen. Die erhöhte Miete ist dann ab dem ${increaseDateFormatted} zu entrichten.`,
-    11
-  );
+  if (data.consentDeadline) {
+    const deadlineFormatted = new Date(data.consentDeadline).toLocaleDateString(
+      "de-DE",
+      { day: "2-digit", month: "long", year: "numeric" }
+    );
+    addText(
+      `Gemäß § 558b BGB bitte ich Sie, der Mieterhöhung bis zum ${deadlineFormatted} zuzustimmen. Die erhöhte Miete ist dann ab dem ${increaseDateFormatted} zu entrichten.`,
+      11
+    );
+  } else {
+    addText(
+      `Gemäß § 558b BGB bitte ich Sie, der Mieterhöhung bis zum Ablauf des zweiten Kalendermonats nach Zugang dieses Schreibens zuzustimmen. Die erhöhte Miete ist dann ab dem ${increaseDateFormatted} zu entrichten.`,
+      11
+    );
+  }
   y += 3;
+
+  if (data.legalBasis === "modernisierung") {
+    addText(
+      "Hinweis: Sollte die Mieterhöhung für Sie eine besondere Härte darstellen, können Sie gemäß § 559 Abs. 4 BGB Einwendungen geltend machen.",
+      10
+    );
+    y += 3;
+  }
 
   addText(
     "Sollten Sie Fragen haben, stehe ich Ihnen gerne zur Verfügung.",
