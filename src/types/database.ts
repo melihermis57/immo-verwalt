@@ -1,7 +1,7 @@
 export type PropertyType = "apartment" | "house" | "multi_family" | "commercial";
 export type UnitStatus = "vacant" | "occupied" | "renovating";
 export type DocumentCategory = "contract" | "invoice" | "correspondence" | "insurance" | "tax" | "other";
-export type RentIncreaseStatus = "planned" | "sent" | "accepted" | "rejected";
+export type RentIncreaseStatus = "planned" | "sent" | "accepted" | "rejected" | "historical";
 export type EventType = "maintenance" | "contract_expiry" | "rent_increase" | "inspection" | "custom";
 export type ExpenseCategory = "repair" | "insurance" | "tax" | "management" | "maintenance" | "utilities" | "energy" | "financing" | "other";
 
@@ -40,6 +40,7 @@ export interface Database {
           city: string;
           type: PropertyType;
           notes: string | null;
+          tight_housing_market: boolean;
           created_at: string;
           updated_at: string;
         };
@@ -52,6 +53,7 @@ export interface Database {
           city: string;
           type: PropertyType;
           notes?: string | null;
+          tight_housing_market?: boolean;
         };
         Update: {
           name?: string;
@@ -60,6 +62,7 @@ export interface Database {
           city?: string;
           type?: PropertyType;
           notes?: string | null;
+          tight_housing_market?: boolean;
         };
         Relationships: [
           {
