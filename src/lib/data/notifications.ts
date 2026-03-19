@@ -90,7 +90,7 @@ export async function getNotifications(): Promise<Notification[]> {
       .from("rent_increases")
       .select("unit_id, increase_date")
       .eq("owner_id", user.id)
-      .in("status", ["accepted", "sent", "planned"]);
+      .in("status", ["accepted", "sent", "planned", "historical"]);
 
     const increaseMap = new Map<string, string>();
     if (recentIncreases) {
@@ -117,12 +117,15 @@ export async function getNotifications(): Promise<Notification[]> {
           unknown
         >;
         const maxIncrease = Math.round((u.current_rent || 0) * 0.2);
+        const hasHistory = lastIncrease !== undefined;
         notifications.push({
           id: `rent-${u.id}`,
           type: "rent_increase",
           title: "Mieterhöhung möglich",
-          message: `${u.name}, ${(property?.name as string) || ""} — bis zu ${maxIncrease}€ mehr`,
-          link: `/finanzen`,
+          message: hasHistory
+            ? `${u.name}, ${(property?.name as string) || ""} — bis zu ${maxIncrease}€ mehr`
+            : `${u.name}, ${(property?.name as string) || ""} — Prüfen Sie, ob eine Mieterhöhung möglich ist`,
+          link: `/mieterhohung`,
           urgency: "warning",
           created_at: new Date().toISOString(),
         });
