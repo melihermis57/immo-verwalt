@@ -1,4 +1,4 @@
-# Dokument-Upload mit Datenextraktion — Design Spec (v5 — AI-First, Final)
+# Dokument-Upload mit Datenextraktion — Design Spec (v5.1 — AI-First, Final)
 
 ## Ziel
 
@@ -229,11 +229,14 @@ import { GoogleGenerativeAI, SchemaType } from "@google/generative-ai";
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
 const modelName = process.env.GEMINI_MODEL_NAME || "gemini-3-flash";
 
-// Response Schema (V1 Fix — garantiert valides JSON auf Token-Ebene)
-const leaseSchema = {
+// Unified Response Schema — enthält ALLE Felder für Lease + Invoice (C1 Fix)
+// Gemini füllt nur relevante Felder, Rest bleibt null
+const documentSchema = {
   type: SchemaType.OBJECT,
   properties: {
+    // Klassifizierung
     documentType: { type: SchemaType.STRING, enum: ["mietvertrag", "rechnung", "sonstiges"] },
+    // Lease-Felder (null bei Rechnungen)
     propertyName: { type: SchemaType.STRING, nullable: true },
     street: { type: SchemaType.STRING, nullable: true },
     zipCode: { type: SchemaType.STRING, nullable: true },
@@ -253,10 +256,20 @@ const leaseSchema = {
     email: { type: SchemaType.STRING, nullable: true },
     phone: { type: SchemaType.STRING, nullable: true },
     noticePeriod: { type: SchemaType.STRING, nullable: true },
-    snippets: { type: SchemaType.OBJECT },
-    confidence: { type: SchemaType.OBJECT },
+    // Invoice-Felder (null bei Mietverträgen)
+    invoiceTitle: { type: SchemaType.STRING, nullable: true },
+    invoiceAmount: { type: SchemaType.NUMBER, nullable: true },
+    invoiceDate: { type: SchemaType.STRING, nullable: true },
+    invoiceDescription: { type: SchemaType.STRING, nullable: true },
+    invoiceCategory: { type: SchemaType.STRING, nullable: true,
+      enum: ["repair","insurance","tax","management","maintenance","utilities","energy","financing","other"] },
+    invoiceIsRecoverable: { type: SchemaType.BOOLEAN, nullable: true },
+    // Meta (I4 Fix: Gemini gibt diese als flache Objekte zurück,
+    // die TypeScript-Seite baut sie in Record<string,string|number> um)
+    snippets: { type: SchemaType.OBJECT, properties: {}, additionalProperties: true },
+    confidence: { type: SchemaType.OBJECT, properties: {}, additionalProperties: true },
   },
-  required: ["documentType", "snippets", "confidence"],
+  required: ["documentType"],
 };
 
 export async function classifyAndExtract(
@@ -266,30 +279,34 @@ export async function classifyAndExtract(
 ): Promise<ExtractedLeaseData | ExtractedInvoiceData> {
   const model = genAI.getGenerativeModel({ model: modelName });
 
-  // 15s Timeout (I3 Fix)
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 15000);
-
-  try {
-    const result = await model.generateContent({
-      contents: [{
-        role: "user",
-        parts: [
-          { inlineData: { mimeType, data: fileBuffer.toString("base64") } },
-          { text: buildPrompt(ownerName) },
-        ],
-      }],
-      generationConfig: {
-        responseMimeType: "application/json",
-        responseSchema: leaseSchema,  // V1: Garantiert valides JSON
-      },
-    }, { signal: controller.signal });
-
-    const json = JSON.parse(result.response.text());
-    return transformToExtractedData(json);
-  } finally {
-    clearTimeout(timeout);
+  // MIME-Type Validierung (S1 Fix — server-seitig, nicht nur client)
+  const allowedMimes = ["application/pdf", "image/jpeg", "image/png"];
+  if (!allowedMimes.includes(mimeType)) {
+    throw new Error("Ungültiger Dateityp. Nur PDF, JPG und PNG erlaubt.");
   }
+
+  // 15s Timeout via Promise.race (C2 Fix — SDK unterstützt kein AbortController)
+  const geminiCall = model.generateContent({
+    contents: [{
+      role: "user",
+      parts: [
+        { inlineData: { mimeType, data: fileBuffer.toString("base64") } },
+        { text: buildPrompt(ownerName) },
+      ],
+    }],
+    generationConfig: {
+      responseMimeType: "application/json",
+      responseSchema: documentSchema,  // Unified Schema (Lease + Invoice)
+    },
+  });
+
+  const timeoutPromise = new Promise<never>((_, reject) =>
+    setTimeout(() => reject(new Error("Timeout: Analyse hat zu lange gedauert")), 15000)
+  );
+
+  const result = await Promise.race([geminiCall, timeoutPromise]);
+  const json = JSON.parse(result.response.text());
+  return transformToExtractedData(json);
 }
 ```
 
@@ -357,13 +374,21 @@ function transformToExtractedData(json: Record<string, unknown>): ExtractedLease
     }
   }
 
-  // Sanity Checks (I2 Fix — LLM Confidence ist unzuverlässig)
-  if (json.coldRent && (json.coldRent as number) > 10000) json.coldRent = null;
-  if (json.coldRent && (json.coldRent as number) < 50) json.coldRent = null;
-  if (json.areaSqm && (json.areaSqm as number) > 500) json.areaSqm = null;
-  if (json.areaSqm && (json.areaSqm as number) < 5) json.areaSqm = null;
-  if (json.rooms && (json.rooms as number) > 20) json.rooms = null;
-  if (json.deposit && (json.deposit as number) > 50000) json.deposit = null;
+  // Sanity Checks — nullen UND aus extractedFields entfernen (I2 Fix)
+  function sanityNull(field: string, min: number, max: number) {
+    if (json[field] != null && ((json[field] as number) < min || (json[field] as number) > max)) {
+      json[field] = null;
+      const idx = extractedFields.indexOf(field);
+      if (idx >= 0) extractedFields.splice(idx, 1);
+    }
+  }
+  sanityNull("coldRent", 50, 10000);
+  sanityNull("warmRent", 50, 15000);
+  sanityNull("utilitiesAdvance", 10, 5000);
+  sanityNull("areaSqm", 5, 500);
+  sanityNull("rooms", 1, 20);
+  sanityNull("deposit", 50, 50000);
+  sanityNull("invoiceAmount", 1, 500000);
 
   // Auto: tightHousingMarket aus PLZ/Stadt
   const tightMarketCities = ["berlin", "münchen", "hamburg", "frankfurt", "stuttgart",
@@ -552,13 +577,14 @@ Params: file_path, file_name, extraction_hash,
   utilities_advance, deposit,
   tenant_mode, tenant_id?, first_name, last_name, contract_start,
   contract_end, email, phone
+  // I1 Fix: move_in_date = contract_start (DB-Pflichtfeld für tenants.Insert)
 
 Ablauf:
   1. Auth + Idempotenz-Check (extraction_hash)
   2. Duplikat-Check (PLZ+Stadt+Straße)
   3. Property erstellen/verwenden
   4. Unit erstellen (status: "occupied")/verwenden
-  5. Tenant erstellen/verknüpfen
+  5. Tenant erstellen/verknüpfen (move_in_date = contract_start)
   6. Document-Record (source, extraction_metadata mit file_hash)
   7. Auto-Event: wenn contractEnd → events INSERT contract_expiry (reminder_days: 90)
   8. revalidatePath, return { propertyId }
