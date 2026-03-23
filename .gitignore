@@ -33,6 +33,12 @@ yarn-error.log*
 # env files (can opt-in for committing if needed)
 .env*
 !.env.local.example
+!.env.test.example
+
+# playwright
+playwright-report/
+test-results/
+e2e/.auth/
 
 # vercel
 .vercel
