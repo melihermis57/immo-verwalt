@@ -7,24 +7,9 @@ export async function createClient() {
   const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
   if (!url || !key || url === "your-project-url") {
-    // Return a mock client that returns empty data when Supabase is not configured
-    return {
-      auth: {
-        getUser: async () => ({ data: { user: null }, error: null }),
-      },
-      from: () => ({
-        select: () => ({ eq: () => ({ order: () => ({ data: [], error: null }), single: () => ({ data: null, error: null }), data: [], error: null, gte: () => ({ order: () => ({ limit: () => ({ data: [], error: null }) }) }), limit: () => ({ data: [], error: null }) }), data: [], error: null }),
-        insert: () => ({ select: () => ({ single: () => ({ data: null, error: { message: "Supabase not configured" } }) }) }),
-        update: () => ({ eq: () => ({ select: () => ({ single: () => ({ data: null, error: { message: "Supabase not configured" } }) }) }) }),
-        delete: () => ({ eq: () => ({ error: { message: "Supabase not configured" } }) }),
-      }),
-      storage: {
-        from: () => ({
-          upload: async () => ({ error: { message: "Supabase not configured" } }),
-          remove: async () => ({ error: null }),
-        }),
-      },
-    } as unknown as ReturnType<typeof createServerClient<Database>>;
+    throw new Error(
+      "Supabase is not configured. Set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY in .env.local"
+    );
   }
 
   const cookieStore = await cookies();

@@ -30,7 +30,8 @@ export function ReceiptUpload({ onUpload, userId }: Props) {
 
     setUploading(true);
     try {
-      const ext = file.name.includes(".") ? file.name.split(".").pop() : "bin";
+      const rawExt = file.name.includes(".") ? file.name.split(".").pop() : "bin";
+      const ext = (rawExt || "bin").replace(/[^a-zA-Z0-9]/g, "").slice(0, 10);
       const path = `${userId}/receipts/${crypto.randomUUID()}.${ext}`;
       const { error } = await supabase.storage.from("documents").upload(path, file);
       if (error) throw error;

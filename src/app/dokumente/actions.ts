@@ -16,7 +16,8 @@ export async function uploadDocumentAction(formData: FormData) {
   const allowed = ["application/pdf", "image/jpeg", "image/png"];
   if (!allowed.includes(file.type)) throw new Error("Dateityp nicht erlaubt (PDF, JPG, PNG)");
 
-  const filePath = `${user.id}/${Date.now()}-${file.name}`;
+  const sanitizedName = file.name.replace(/[^a-zA-Z0-9._-]/g, "").slice(0, 100);
+  const filePath = `${user.id}/${Date.now()}-${sanitizedName || "upload"}`;
   const { error: uploadError } = await supabase.storage
     .from("documents")
     .upload(filePath, file);

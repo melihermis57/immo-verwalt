@@ -1,8 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
 import { calculateNebenkosten } from "@/lib/data/nebenkosten";
+import { createClient } from "@/lib/supabase/server";
 
 export async function GET(request: NextRequest) {
   try {
+    const supabase = await createClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
     const propertyId = request.nextUrl.searchParams.get("propertyId");
     const yearStr = request.nextUrl.searchParams.get("year");
 
