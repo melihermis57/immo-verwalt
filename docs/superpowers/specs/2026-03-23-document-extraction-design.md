@@ -1,4 +1,4 @@
-# Dokument-Upload mit Datenextraktion — Design Spec (v2)
+# Dokument-Upload mit Datenextraktion — Design Spec (v3)
 
 ## Ziel
 
@@ -16,7 +16,9 @@ Nutzer lädt ein Dokument hoch und die App befüllt sich selbst. Weniger Tippen,
 
 - `pdfjs-dist` (exact pinned version, z.B. `"4.0.379"`) — PDF-Text-Extraktion im Browser
   - **Worker-Strategie:** Worker-Datei nach `public/pdf.worker.min.mjs` kopieren via `postinstall`-Script in `package.json`. KEIN CDN — vermeidet CSP-Probleme mit den existierenden Security Headers.
-  - `postinstall`-Script: `"postinstall": "cp node_modules/pdfjs-dist/build/pdf.worker.min.mjs public/"`
+  - `postinstall`-Script (Windows-kompatibel): `"postinstall": "node -e \"require('fs').copyFileSync('node_modules/pdfjs-dist/build/pdf.worker.min.mjs','public/pdf.worker.min.mjs')\""`
+  - **Bundle-Optimierung:** `pdfjs-dist` per `await import('pdfjs-dist')` dynamisch laden — nur wenn User "Mietvertrag/Rechnung hochladen" klickt. Vermeidet 400-800KB auf dem initialen Page Load.
+  - **Build-Variante:** `pdfjs-dist/legacy/build/pdf.mjs` verwenden für maximale Kompatibilität mit Next.js 16 Turbopack. Kein WASM nötig bei Legacy-Build.
 - Regex-Patterns für: Datumsformate, Währungsbeträge, IBANs, PLZ, Zimmer, Stockwerk
 - Existierende Dialog-Patterns (AddExpenseDialog, UploadDialog)
 
@@ -217,15 +219,16 @@ Gleicher Hinweis bei Kategorie "Rechnung" → zeigt auf Finanzen-Seite.
 // Fläche
 /(\d{2,4}(?:,\d{1,2})?)\s*(?:m²|m2|qm|Quadratmeter)/gi
 
-// Zimmer (NEU)
-/(\d{1,2}(?:,5)?)\s*(?:Zimmer|Zi\.|Räume)/gi
+// Zimmer (NEU) — inkl. "3-Zimmer-Wohnung" mit Hyphen
+/(\d{1,2}(?:,5)?)[\s-]*(?:Zimmer|Zi\.|Räume)/gi
 
 // Stockwerk (NEU)
 /(\d{1,2})\.\s*(?:OG|Obergeschoss|Etage|Stock(?:werk)?)/gi
 // Plus Sonderfall: /(Erdgeschoss|EG)/gi → floor = 0
 
 // PLZ + Ort (inkl. mehrteilige Stadtnamen, stoppt bei Komma/Newline)
-/(\d{5})\s+([A-ZÄÖÜa-zäöüß-]+(?:[\s(\/][A-ZÄÖÜa-zäöüß-]+){0,3})/g
+/(\d{5})[ \t]+([A-ZÄÖÜa-zäöüß-]+(?:[ \t(\/][A-ZÄÖÜa-zäöüß-]+){0,3})/g
+// Nutzt [ \t] statt \s um Newlines auszuschließen
 // "10115 Berlin", "79098 Freiburg im Breisgau", "65843 Sulzbach (Taunus)"
 
 // IBAN
@@ -277,8 +280,9 @@ In Phase 2 (AI) werden auch diese befüllt.
 |-------|----------|
 | `src/app/immobilien/page.tsx` | Zweiten Button "Mietvertrag hochladen" |
 | `src/app/finanzen/page.tsx` | Zweiten Button "Rechnung hochladen" |
-| `src/app/immobilien/actions.ts` | Neue Action `createFromLease()` |
-| `src/app/finanzen/actions.ts` | Neue Action `createExpenseFromInvoice()` |
+| `src/app/immobilien/actions.ts` | Neue Action `createFromLease()` (siehe Action-Spezifikation unten) |
+| `src/app/finanzen/actions.ts` | Neue Action `createExpenseFromInvoice()` (siehe Action-Spezifikation unten) |
+| `src/types/database.ts` | Neue Felder: `units.utilities_advance`, `units.deposit`, `documents.source`, `documents.extraction_metadata` |
 | `src/components/dokumente/UploadDialog.tsx` | Hinweis bei Kategorie "Vertrag"/"Rechnung" |
 | `package.json` | `pdfjs-dist` (pinned) + `postinstall`-Script |
 
@@ -337,6 +341,71 @@ export function extractInvoiceData(text: string): ExtractedInvoiceData;
 - `propertyName` → auto-generiert aus `"{city}, {zipCode}"` wenn extrahiert
 - `unit.status` → wird automatisch auf `"occupied"` gesetzt wenn Tenant erstellt wird
 - `document.title` → auto-generiert aus Dateiname (ohne Extension)
+
+### `ExtractedField` — Props Interface
+
+```typescript
+interface ExtractedFieldProps {
+  children: React.ReactNode;       // Wraps <Label> + <Input> pair
+  fieldName: string;               // Key in extractedFields array
+  snippet?: string;                // Quell-Text z.B. "Kaltmiete: 750,00 EUR"
+  extractedFields: string[];       // Gesamtliste extrahierter Felder
+}
+```
+- Wenn `fieldName` in `extractedFields`: blauer Rahmen + Snippet darunter + `aria-description`
+- Wenn User den Wert ändert: blauer Rahmen bleibt, Snippet bleibt sichtbar
+- Phase 2 erweitert um `confidence?: number` → orange Rahmen bei `< 0.85`
+
+### Server Actions — Spezifikation
+
+**`createFromLease(formData: FormData): Promise<{ propertyId: string; error?: string }>`**
+
+File-Upload passiert **client-seitig** direkt zu Supabase Storage (wie `ReceiptUpload`). Die Action erhält nur den `file_path` String, nicht die Datei selbst. Vermeidet Next.js Body-Size-Limit (1MB Default).
+
+```
+Params via FormData:
+  file_path, file_name
+  property_mode: "new" | "existing", property_id?
+  property_name, street, zip_code, city, type, tight_housing_market, notes
+  unit_mode: "new" | "existing", unit_id?
+  unit_name, area_sqm, rooms, floor, current_rent, utilities_advance, deposit
+  tenant_mode: "new" | "existing", tenant_id?
+  first_name, last_name, contract_start, contract_end, email, phone
+
+Ablauf:
+  1. Auth-Check
+  2. Property erstellen oder bestehende verwenden (verify ownership)
+  3. Unit erstellen (status: "occupied") oder bestehende verwenden
+  4. Tenant erstellen oder bestehenden verknüpfen
+  5. Document-Record erstellen (source="lease_extraction")
+  6. revalidatePath, return { propertyId }
+  Bei Teilerfolg: return { propertyId, error: "Details..." }
+```
+
+**`createExpenseFromInvoice(formData: FormData): Promise<void>`**
+
+```
+Params: file_path, file_name, title, amount, expense_date, category,
+        property_id, description, is_recoverable
+
+Ablauf:
+  1. Auth-Check
+  2. INSERT expenses (receipt_path = file_path)
+  3. INSERT documents (source="invoice_extraction")
+  4. revalidatePath
+```
+
+### Kaskaden-Reset bei Toggle-Wechsel
+
+- Property-Toggle ändert sich → Unit + Mieter resettet zu "Neu", Dropdowns ausgeblendet
+- Unit-Toggle ändert sich → Mieter resettet zu "Neu"
+
+### Nebenkosten-Disambiguation
+
+Bei mehreren "Vorauszahlung"-Matches:
+- Priorisiere "Nebenkosten"/"Betriebskosten" Keyword → Gesamtbetrag
+- Ignoriere Einzelposten ("Vorauszahlung Heizkosten", "Vorauszahlung Wasser")
+- Wenn nur Einzelposten: KEINEN Wert vorfüllen (Fehlerrisiko)
 
 ---
 
