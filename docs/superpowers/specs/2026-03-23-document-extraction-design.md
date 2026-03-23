@@ -1,4 +1,4 @@
-# Dokument-Upload mit Datenextraktion — Design Spec (v4 — AI-First)
+# Dokument-Upload mit Datenextraktion — Design Spec (v5 — AI-First, Final)
 
 ## Ziel
 
@@ -10,17 +10,36 @@ Nutzer lädt ein Dokument hoch (PDF oder Foto) und die App befüllt sich selbst.
 
 **Designprinzip:** Upload → AI extrahiert → Formular vorausgefüllt → User bestätigt → Daten gespeichert.
 
+**Fallback:** Wenn AI nicht verfügbar (kein API Key, API down, Timeout) → Formular öffnet sich leer. Manuell weiter. Zero degradation.
+
 ## Tech Stack
 
 - **Gemini 3 Flash** — Vision AI für Dokumenten-Extraktion
   - DocVQA: 93.1 (Top-Tier)
   - Liest PDF + JPG + PNG nativ (kein OCR-Preprocessing)
-  - Structured Output (JSON Schema) garantiert
+  - `responseSchema` für garantiert valides JSON auf Token-Ebene (kein JSON.parse-Risiko)
   - ~0,001€ pro Seite
-  - API-Key wird serverseitig in `.env.local` gespeichert
+  - Model-Name via `GEMINI_MODEL_NAME` Env-Var (Default: `gemini-3-flash`), nicht hardcoded
 - **`@google/generative-ai`** — Google AI SDK für Node.js (Server Actions)
 - Existierende Dialog-Patterns (AddExpenseDialog, UploadDialog)
 - Kein pdfjs-dist, kein tesseract.js, kein Regex
+
+## Konfiguration
+
+```env
+# .env.local
+GEMINI_API_KEY=...
+GEMINI_MODEL_NAME=gemini-3-flash    # Optional, default fallback
+```
+
+`.env.local.example` aktualisieren mit beiden Variablen.
+
+## next.config.ts Änderungen
+
+```typescript
+// Kamera erlauben für Mobile-Foto-Upload (war: camera=())
+{ key: "Permissions-Policy", value: "camera=(self), microphone=(), geolocation=()" }
+```
 
 ## DB-Migration (005_extraction_fields.sql)
 
@@ -32,130 +51,133 @@ ALTER TABLE documents ADD COLUMN IF NOT EXISTS source text DEFAULT 'manual';
 -- Values: 'manual', 'lease_extraction', 'invoice_extraction'
 
 ALTER TABLE documents ADD COLUMN IF NOT EXISTS extraction_metadata jsonb;
--- Speichert: { model, confidence, extractedFields, duration_ms }
+-- Speichert: { model, file_hash, extractedFields, duration_ms }
+-- ACHTUNG: Keine IBANs oder sensible Bankdaten in extraction_metadata speichern!
+```
+
+## database.ts Typ-Ergänzungen
+
+```typescript
+// units.Row / Insert / Update:
+utilities_advance: number | null;
+deposit: number | null;
+
+// documents.Row:
+source: string;                           // 'manual' | 'lease_extraction' | 'invoice_extraction'
+extraction_metadata: Record<string, unknown> | null;
+
+// documents.Insert:
+source?: string;
+extraction_metadata?: Record<string, unknown> | null;
 ```
 
 ---
 
 ## User Flows
 
-### Flow 1: Mietvertrag hochladen → Immobilie + Unit + Tenant anlegen
+### Flow 0: Auto-Dokumenttyp-Erkennung (NEU)
 
-**Einstiegspunkt:** Immobilien-Seite
+Statt zwei separate Buttons ("Mietvertrag hochladen" / "Rechnung hochladen") gibt es **einen** Upload-Button pro Feature-Seite. Die AI erkennt den Dokumenttyp automatisch.
 
+**Immobilien-Seite:**
 ```
 [+ Neue Immobilie]
-  ├── [Manuell eingeben]          → bestehendes Formular (unverändert)
-  └── [Mietvertrag hochladen]     → Upload → AI liest → Formular vorausgefüllt
+  ├── [Manuell eingeben]          → bestehendes Formular
+  └── [Dokument hochladen]        → Upload → AI erkennt Typ → passendes Formular
        "Daten werden automatisch
         aus dem Dokument übernommen"
 ```
 
+**Finanzen-Seite:**
+```
+[+ Neue Ausgabe]
+  ├── [Manuell eingeben]          → bestehendes Formular
+  └── [Dokument hochladen]        → Upload → AI erkennt Typ → passendes Formular
+```
+
+**Ablauf:**
+1. User lädt Dokument hoch (PDF/Foto)
+2. Client uploaded File zu Supabase Storage → erhält `file_path`
+3. Client ruft `classifyAndExtractAction(file_path, mimeType)` auf
+4. Server Action liest File aus Storage, sendet an Gemini
+5. Gemini klassifiziert (Mietvertrag/Rechnung/Sonstiges) UND extrahiert in einem Call
+6. Bei "Mietvertrag" → Lease-Formular mit vorausgefüllten Feldern
+7. Bei "Rechnung" → Expense-Formular mit vorausgefüllten Feldern
+8. Bei "Sonstiges" → Hinweis "Dokumenttyp nicht erkannt. Möchten Sie es als Mietvertrag oder Rechnung behandeln?" + manuelle Auswahl
+
+### Flow 1: Mietvertrag → Immobilie + Unit + Tenant anlegen
+
 **Upload-Bereich:**
-- Drag-and-Drop Zone + zwei Buttons auf Mobile:
+- Drag-and-Drop Zone + auf Mobile: zwei große Buttons:
   ```
-  [Kamera-Icon]  Foto aufnehmen       ← capture="environment" (öffnet Kamera)
+  [Kamera-Icon]  Foto aufnehmen       ← capture="environment"
   [Ordner-Icon]  Datei auswählen      ← normaler File-Picker
   ```
 - `accept="application/pdf,image/jpeg,image/png"`, max 10 MB
-- Nach Upload: Ladebalken "Dokument wird analysiert..." (3-8 Sekunden)
-- **Einfacher Qualitäts-Check** (Canvas-basiert, nur für Fotos):
-  - Laplacian Variance < 50 → gelber Hinweis: "Foto ist etwas unscharf. Sie können es trotzdem verwenden."
+- **Qualitäts-Check** (Canvas-basiert, nur für Fotos):
+  - Laplacian Variance < 50 → "Foto ist etwas unscharf."
   - Durchschnittliche Helligkeit < 40 → "Foto ist zu dunkel."
-  - **Nie blockieren** — immer weiter lassen
+  - Nie blockieren — immer weiter
+- Ladebalken: "Dokument wird analysiert..." (3-8s, max 15s Timeout)
+- **Abbrechen-Button** während der Analyse → ignoriert Response, resettet Dialog
 
 **Formular (max-h-[90vh] overflow-y-auto, Escape-Key, Focus-Trap):**
 
 ```
-┌──────────────────────────────────────────┐
-│  Mietvertrag analysiert ✓                │
-│  Mietvertrag_Mueller.pdf (2.4 MB)        │
-│  12 Felder erkannt                       │
-│                                          │
-│  ── Immobilie ──                         │
-│  [wenn properties.length > 0:]           │
-│  (●) Neue Immobilie                      │
-│  ( ) Bestehende → [Musterstr. 5    ▾]   │
-│  [wenn properties.length === 0: kein     │
-│   Toggle, direkt "Neue Immobilie"]       │
-│                                          │
-│  Bezeichnung:  [Musterstraße 5, Berlin]  │  ← AI
-│  Straße:       [Musterstraße 5_________] │  ← AI
-│  PLZ:          [10115______________]     │  ← AI
-│  Ort:          [Berlin_____________]     │  ← AI
-│  Typ:          [Mehrfamilienhaus  ▾]     │
-│                                          │
-│  ── Wohnung ──                           │
-│  [Toggle Neue/Bestehende wenn möglich]   │
-│                                          │
-│  Bezeichnung:  [3. OG links_______]     │  ← AI
-│  Fläche (m²):  [65_________________]    │  ← AI
-│  Zimmer:       [3__________________]    │  ← AI
-│  Stockwerk:    [3__________________]    │  ← AI
-│  Kaltmiete:    [750,00_____________] €  │  ← AI
-│    └ "Erkannt: 'Nettokaltmiete: 750€'"  │  ← Snippet
-│                                          │
-│  ── Mieter ──                            │
-│  [Toggle Neue/Bestehende wenn möglich]   │
-│                                          │
-│  Vorname:      [Max________________]    │  ← AI
-│  Nachname:     [Müller_____________]    │  ← AI
-│  Mietbeginn:   [01.03.2024________]     │  ← AI
-│    └ "(wird auch als Einzugsdatum        │
-│       verwendet)"                        │
-│  NK-Vorausz.:  [200,00_____________] €  │  ← AI
-│                                          │
-│  ── Optionale Felder ──  [aufklappen ▾]  │
-│  Kaution:         [2.250,00________] €  │  ← AI
-│  Vertragsende:    [_______________]     │
-│  E-Mail:          [max@mueller.de__]    │  ← AI
-│  Telefon:         [0170-1234567____]    │  ← AI
-│  Kündigungsfrist: [3 Monate________]    │  ← AI
-│  Angespannter     [✓] ℹ                │  ← Auto (PLZ-Liste)
-│    Wohnungsmarkt                         │
-│                                          │
-│  ── Zusammenfassung ──                   │
-│  "Es werden angelegt:                    │
-│   • Immobilie: Musterstraße 5, Berlin    │
-│   • Wohnung: 3. OG links, 65m², 750€    │
-│   • Mieter: Max Müller ab 01.03.2024     │
-│   • Dokument: Mietvertrag_Mueller.pdf"   │
-│                                          │
-│  [Alles anlegen]        [Abbrechen]      │
-│                                          │
-│  ℹ Felder mit blauem Rahmen wurden aus   │
-│    dem Dokument erkannt. Bitte prüfen.   │
-│  ⚠ Orange Felder sind unsicher —         │
-│    bitte besonders sorgfältig prüfen.    │
-└──────────────────────────────────────────┘
+┌──────────────────────────────────────────────────────────────────┐
+│  [Dokument-Preview]              │  Mietvertrag analysiert ✓     │
+│  ┌────────────────────┐          │  Mietvertrag_Mueller.pdf      │
+│  │                    │          │  12 Felder erkannt             │
+│  │   [PDF/Bild        │          │                                │
+│  │    Vorschau]       │          │  ── Immobilie ──               │
+│  │                    │          │  [Toggle Neue/Bestehende]      │
+│  │                    │          │                                │
+│  └────────────────────┘          │  Bezeichnung: [Musterstr 5...]│
+│  [Dokument ausblenden]           │  Straße:      [Musterstr 5___]│
+│                                  │  PLZ:         [10115_________]│
+│  Desktop: Side-by-side           │  Ort:         [Berlin________]│
+│  Mobile: Collapsible oben        │  Typ:         [Mehrfam...  ▾]│
+│                                  │                                │
+│                                  │  ── Wohnung ──                │
+│                                  │  ...                           │
+│                                  │  Kaltmiete:   [750,00_____] € │
+│                                  │   └ "Erkannt: 'Nettokalt..."  │
+│                                  │  ⚠ NK-Vorausz: [200,00__] €   │
+│                                  │   └ "Unsicher — bitte prüfen" │
+│                                  │                                │
+│                                  │  ── Zusammenfassung ──        │
+│                                  │  [Alles anlegen]  [Abbrechen] │
+└──────────────────────────────────────────────────────────────────┘
 ```
+
+Mobile: Dokument-Preview als einklappbarer Bereich oben, Formular darunter.
+
+**Toggles (Neue/Bestehende):**
+- `properties.length === 0` → kein Toggle, direkt "Neue Immobilie"
+- Bei Bestehender Immobilie + extrahierte Adresse matched bestehende → auto-select
+- Kaskaden-Reset: Property-Toggle ändert → Unit+Mieter reset zu "Neu"
+
+**Optionale Felder (eingeklappt):**
+Kaution, Vertragsende, E-Mail, Telefon, Kündigungsfrist, Angespannter Wohnungsmarkt (auto aus PLZ)
+
+**Zusammenfassung vor "Alles anlegen":**
+"Es werden angelegt: Immobilie X, Wohnung Y (65m², 750€), Mieter Z ab 01.03.2024, Dokument: file.pdf"
 
 **Was passiert bei "Alles anlegen":**
-1. Duplikat-Check: Existiert Property mit gleicher PLZ+Stadt+Straße? → Hinweis mit Option bestehende zu nutzen
-2. Property erstellen (oder existierende)
-3. Unit erstellen mit `status: "occupied"` (oder existierende)
-4. Tenant erstellen (oder bestehenden verknüpfen)
-5. Dokument in Supabase Storage (Pfad: `{userId}/contracts/{timestamp}-{sanitizedName}`)
-6. Document-Record in DB mit `source="lease_extraction"`, `extraction_metadata` (Model, Confidence, Dauer)
-7. Redirect zur Property-Detail-Seite
+1. Duplikat-Check (PLZ+Stadt+Straße)
+2. Property erstellen/verwenden
+3. Unit erstellen (status: "occupied")/verwenden
+4. Tenant erstellen/verknüpfen
+5. Document-Record (source, extraction_metadata OHNE IBAN/sensible Daten)
+6. **Auto-Kalender-Event:** Wenn contractEnd extrahiert → Event `contract_expiry` mit `reminder_days: 90`
+7. Redirect + Erfolgs-Toast
 
-**Transaktions-Strategie:** Sequenziell. Bei Teilerfolg: Redirect + persistenter Toast mit Details was fehlt. Bei komplettem Fehlschlag: Fehlermeldung im Dialog. Bei Storage-Fehlschlag: Entities bleiben, Toast "Dokument konnte nicht hochgeladen werden."
+**Transaktions-Strategie:** Sequenziell. Teilerfolg: Redirect + persistenter Toast was fehlt.
+**Nach Erfolg:** "Noch ein Dokument hochladen?" mit vorausgewählter Immobilie.
 
-**Nach Erfolg:** "Noch einen Mietvertrag hochladen?" mit vorausgewählter gleicher Immobilie.
+### Flow 2: Rechnung → Expense anlegen
 
-### Flow 2: Rechnung/Beleg hochladen → Expense anlegen
-
-**Einstiegspunkt:** Finanzen-Seite
-
-```
-[+ Neue Ausgabe]
-  ├── [Manuell eingeben]          → bestehendes Formular (unverändert)
-  └── [Rechnung hochladen]        → Upload → AI liest → Formular vorausgefüllt
-       "Betrag und Datum werden
-        automatisch erkannt"
-```
-
-**Formular:**
+Gleiches Upload-Pattern. Formular:
 
 ```
 ┌──────────────────────────────────────────┐
@@ -164,11 +186,10 @@ ALTER TABLE documents ADD COLUMN IF NOT EXISTS extraction_metadata jsonb;
 │  6 Felder erkannt                        │
 │                                          │
 │  Titel:        [Rohrreinigung Küche____] │  ← AI
-│  Betrag:       [1.250,00___________] €   │  ← AI
-│    └ "Erkannt: 'Rechnungsbetrag: 1.250'" │
+│  Betrag:       [1.250,00___________] €   │  ← AI + Snippet
 │  Datum:        [15.02.2026_________]     │  ← AI
-│  Beschreibung: [Rohrreinigung + Dich...]  │  ← AI
-│  Kategorie:    [Reparatur/Wartung  ▾]    │  ← AI (Keyword-basiert)
+│  Beschreibung: [Rohrreinigung + ...]     │  ← AI
+│  Kategorie:    [Reparatur/Wartung  ▾]    │  ← AI (Enum-Match)
 │  Immobilie:    [Musterstraße 5     ▾]    │
 │  Umlagefähig:  [✓]                       │  ← AI
 │                                          │
@@ -176,103 +197,232 @@ ALTER TABLE documents ADD COLUMN IF NOT EXISTS extraction_metadata jsonb;
 └──────────────────────────────────────────┘
 ```
 
-**Storage-Pfad:** `{userId}/receipts/{timestamp}-{sanitizedName}`
-
-**Document-Record:** Auch in `documents`-Tabelle (`category="invoice"`, `source="invoice_extraction"`).
+Storage: `{userId}/receipts/{timestamp}-{sanitizedName}`. Document-Record auch in `documents`-Tabelle.
 
 ### Flow 3: Dokument-Seite (Hinweis)
 
-Dokumente-Seite bleibt unverändert. Bei Kategorie "Vertrag" → Hinweis auf Immobilien-Seite. Bei "Rechnung" → Hinweis auf Finanzen-Seite.
+Unverändert. Bei Kategorie "Vertrag" → Tipp auf Immobilien-Seite. Bei "Rechnung" → Tipp auf Finanzen-Seite.
 
 ---
 
 ## AI-Extraktion
 
-### Gemini 3 Flash Integration
+### File-Upload-Strategie (C1 Fix)
 
-**Server-seitig** in Next.js Server Actions. API Key bleibt auf dem Server.
+**Problem:** Next.js Server Actions haben 1MB Body-Limit. PDFs/Fotos sind 2-10MB.
+
+**Lösung:** Zwei-Schritt-Prozess:
+1. **Client** uploaded File direkt zu Supabase Storage (wie `ReceiptUpload.tsx`)
+2. **Client** ruft `classifyAndExtractAction(filePath, mimeType)` Server Action auf
+3. **Server Action** liest File aus Supabase Storage zurück
+4. **Server Action** sendet an Gemini, returnt ExtractedData
+
+Kein File geht durch die Server Action FormData. Nur der `filePath` String.
+
+### Gemini Integration
 
 ```typescript
 // src/lib/document-extract.ts
 
-import { GoogleGenerativeAI } from "@google/generative-ai";
+import { GoogleGenerativeAI, SchemaType } from "@google/generative-ai";
 
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
-const model = genAI.getGenerativeModel({ model: "gemini-3-flash" });
+const modelName = process.env.GEMINI_MODEL_NAME || "gemini-3-flash";
 
-export async function extractLeaseData(
+// Response Schema (V1 Fix — garantiert valides JSON auf Token-Ebene)
+const leaseSchema = {
+  type: SchemaType.OBJECT,
+  properties: {
+    documentType: { type: SchemaType.STRING, enum: ["mietvertrag", "rechnung", "sonstiges"] },
+    propertyName: { type: SchemaType.STRING, nullable: true },
+    street: { type: SchemaType.STRING, nullable: true },
+    zipCode: { type: SchemaType.STRING, nullable: true },
+    city: { type: SchemaType.STRING, nullable: true },
+    unitName: { type: SchemaType.STRING, nullable: true },
+    areaSqm: { type: SchemaType.NUMBER, nullable: true },
+    rooms: { type: SchemaType.NUMBER, nullable: true },
+    floor: { type: SchemaType.NUMBER, nullable: true },
+    coldRent: { type: SchemaType.NUMBER, nullable: true },
+    warmRent: { type: SchemaType.NUMBER, nullable: true },
+    utilitiesAdvance: { type: SchemaType.NUMBER, nullable: true },
+    deposit: { type: SchemaType.NUMBER, nullable: true },
+    tenantFirstName: { type: SchemaType.STRING, nullable: true },
+    tenantLastName: { type: SchemaType.STRING, nullable: true },
+    contractStart: { type: SchemaType.STRING, nullable: true },
+    contractEnd: { type: SchemaType.STRING, nullable: true },
+    email: { type: SchemaType.STRING, nullable: true },
+    phone: { type: SchemaType.STRING, nullable: true },
+    noticePeriod: { type: SchemaType.STRING, nullable: true },
+    snippets: { type: SchemaType.OBJECT },
+    confidence: { type: SchemaType.OBJECT },
+  },
+  required: ["documentType", "snippets", "confidence"],
+};
+
+export async function classifyAndExtract(
   fileBuffer: Buffer,
-  mimeType: string
-): Promise<ExtractedLeaseData> {
-  const result = await model.generateContent({
-    contents: [{
-      role: "user",
-      parts: [
-        {
-          inlineData: {
-            mimeType,
-            data: fileBuffer.toString("base64"),
-          },
-        },
-        {
-          text: `Analysiere dieses deutsche Mietvertragsdokument und extrahiere alle verfügbaren Daten.
-Antworte AUSSCHLIESSLICH als JSON im folgenden Schema.
-Setze Felder auf null wenn die Information nicht im Dokument steht.
-Füge für jedes gefundene Feld einen kurzen Textausschnitt als Beleg bei.
+  mimeType: string,
+  ownerName: string
+): Promise<ExtractedLeaseData | ExtractedInvoiceData> {
+  const model = genAI.getGenerativeModel({ model: modelName });
 
-{
-  "propertyName": string | null,
-  "street": string | null,
-  "zipCode": string | null,
-  "city": string | null,
-  "unitName": string | null,
-  "areaSqm": number | null,
-  "rooms": number | null,
-  "floor": number | null,
-  "coldRent": number | null,
-  "warmRent": number | null,
-  "utilitiesAdvance": number | null,
-  "deposit": number | null,
-  "tenantFirstName": string | null,
-  "tenantLastName": string | null,
-  "contractStart": "DD.MM.YYYY" | null,
-  "contractEnd": "DD.MM.YYYY" | null,
-  "email": string | null,
-  "phone": string | null,
-  "noticePeriod": string | null,
-  "leaseType": "regular" | "staffel" | "index" | null,
-  "snippets": { [field]: "Textausschnitt aus dem Dokument" },
-  "confidence": { [field]: 0.0-1.0 }
-}`
-        }
-      ],
-    }],
-    generationConfig: {
-      responseMimeType: "application/json",
-    },
-  });
+  // 15s Timeout (I3 Fix)
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 15000);
 
-  const json = JSON.parse(result.response.text());
-  return transformToExtractedData(json);
+  try {
+    const result = await model.generateContent({
+      contents: [{
+        role: "user",
+        parts: [
+          { inlineData: { mimeType, data: fileBuffer.toString("base64") } },
+          { text: buildPrompt(ownerName) },
+        ],
+      }],
+      generationConfig: {
+        responseMimeType: "application/json",
+        responseSchema: leaseSchema,  // V1: Garantiert valides JSON
+      },
+    }, { signal: controller.signal });
+
+    const json = JSON.parse(result.response.text());
+    return transformToExtractedData(json);
+  } finally {
+    clearTimeout(timeout);
+  }
 }
 ```
 
-### Confidence-System
+### Prompt (V2 + V4 Fixes — One-Shot Beispiel + Owner-Name)
 
-Gemini liefert pro Feld einen Confidence-Score (0.0-1.0):
-- **≥ 0.85** → blauer Rahmen (sicher extrahiert)
-- **0.5–0.84** → oranger Rahmen + "⚠ Unsicher — bitte prüfen"
-- **< 0.5** → Feld wird NICHT vorausgefüllt (zu riskant)
+```typescript
+function buildPrompt(ownerName: string): string {
+  return `Du bist ein Spezialist für die Analyse deutscher Immobiliendokumente.
 
-### Handschrift
+KONTEXT: Der Vermieter (Eigentümer) heißt: ${ownerName}.
+Extrahiere die MIETER-Daten (die andere Vertragspartei), NICHT die Vermieter-Daten.
 
-Gemini 3 Flash liest:
-- Gedruckter Text: ~99% Genauigkeit
-- Druckbuchstaben: ~90-95%
-- Normale Handschrift: ~80-90%
-- Kursiv/Senioren-Handschrift: ~60-75%
+SCHRITT 1: Klassifiziere das Dokument:
+- "mietvertrag" (Mietvertrag, Pachtvertrag, Nachtrag)
+- "rechnung" (Rechnung, Beleg, Quittung, Mahnung)
+- "sonstiges" (alles andere)
 
-Handschriftliche Felder bekommen automatisch niedrigere Confidence → orange markiert → User prüft.
+SCHRITT 2: Extrahiere alle verfügbaren Daten.
+Setze Felder auf null wenn die Information nicht im Dokument steht.
+Füge für jedes gefundene Feld einen kurzen Textausschnitt als Beleg bei.
+Gib pro Feld einen Confidence-Score (0.0-1.0) an.
+
+WICHTIG für Mietverträge:
+- "Kaltmiete"/"Nettokaltmiete"/"Grundmiete" = coldRent (OHNE Nebenkosten)
+- "Warmmiete"/"Bruttomiete"/"Gesamtmiete" = warmRent (MIT Nebenkosten)
+- Verwechsle NICHT Kaltmiete und Warmmiete!
+- Alle Beträge als Zahl OHNE Tausenderpunkt: 1.250,00 EUR → 1250.00
+- Datumsformat: DD.MM.YYYY
+
+BEISPIEL:
+Dokumenttext: "...Nettokaltmiete beträgt 750,00 EUR... Vorauszahlung auf Betriebskosten: 200,00 EUR... Kaution in Höhe von 2.250,00 EUR..."
+Ergebnis: { "coldRent": 750.00, "utilitiesAdvance": 200.00, "deposit": 2250.00, "warmRent": 950.00 }
+
+WICHTIG für Rechnungen:
+- Kategorie MUSS einer dieser Werte sein:
+  "repair" (Reparatur, Handwerker, Sanitär, Elektriker)
+  "insurance" (Gebäudeversicherung, Haftpflicht)
+  "tax" (Grundsteuer, Steuerbescheid)
+  "management" (Hausverwaltung, Verwaltergebühr)
+  "maintenance" (Wartung, Schornsteinfeger, TÜV)
+  "utilities" (Wasser, Abwasser, Müll)
+  "energy" (Strom, Gas, Heizöl, Fernwärme)
+  "financing" (Kredit, Zinsen, Tilgung)
+  "other" (alles andere)
+- isRecoverable: true wenn auf Mieter umlagefähig (Betriebskosten nach BetrKV)`;
+}
+```
+
+### `transformToExtractedData` (I4 Fix — Deutsche Zahlenformate)
+
+```typescript
+function transformToExtractedData(json: Record<string, unknown>): ExtractedLeaseData {
+  const extractedFields: string[] = [];
+  const snippets: Record<string, string> = json.snippets as Record<string, string> || {};
+  const confidence: Record<string, number> = json.confidence as Record<string, number> || {};
+
+  // Felder mit confidence < 0.5 → null setzen UND aus extractedFields entfernen
+  for (const [key, value] of Object.entries(json)) {
+    if (value !== null && key !== "snippets" && key !== "confidence" && key !== "documentType") {
+      if ((confidence[key] ?? 1.0) >= 0.5) {
+        extractedFields.push(key);
+      } else {
+        json[key] = null; // zu unsicher → nicht vorausfüllen
+      }
+    }
+  }
+
+  // Sanity Checks (I2 Fix — LLM Confidence ist unzuverlässig)
+  if (json.coldRent && (json.coldRent as number) > 10000) json.coldRent = null;
+  if (json.coldRent && (json.coldRent as number) < 50) json.coldRent = null;
+  if (json.areaSqm && (json.areaSqm as number) > 500) json.areaSqm = null;
+  if (json.areaSqm && (json.areaSqm as number) < 5) json.areaSqm = null;
+  if (json.rooms && (json.rooms as number) > 20) json.rooms = null;
+  if (json.deposit && (json.deposit as number) > 50000) json.deposit = null;
+
+  // Auto: tightHousingMarket aus PLZ/Stadt
+  const tightMarketCities = ["berlin", "münchen", "hamburg", "frankfurt", "stuttgart",
+    "köln", "düsseldorf", "leipzig", "dresden", "hannover", "nürnberg", "freiburg"];
+  const city = (json.city as string || "").toLowerCase();
+  const tightHousingMarket = tightMarketCities.some(c => city.includes(c));
+
+  // Auto: propertyName aus Street + City
+  const propertyName = json.street && json.city
+    ? `${json.street}, ${json.city}`
+    : json.city || undefined;
+
+  return {
+    ...json,
+    propertyName,
+    tightHousingMarket,
+    extractedFields,
+    snippets,
+    confidence,
+  } as ExtractedLeaseData;
+}
+```
+
+### Content-Hash Cache (V5)
+
+```typescript
+// Vor Gemini-Call: Duplikat-Check
+const hash = crypto.createHash("sha256").update(fileBuffer).digest("hex");
+const cached = await supabase
+  .from("documents")
+  .select("extraction_metadata")
+  .eq("owner_id", userId)
+  .contains("extraction_metadata", { file_hash: hash })
+  .limit(1)
+  .maybeSingle();
+
+if (cached?.data?.extraction_metadata?.result) {
+  return cached.data.extraction_metadata.result as ExtractedLeaseData;
+}
+// file_hash wird in extraction_metadata gespeichert nach erfolgreichem Extract
+```
+
+### Rate Limiting (C3 Fix)
+
+Max **20 Extraktionen pro User pro Tag**. Enforced via Counter in extraction_metadata oder separater Check:
+
+```typescript
+const today = new Date().toISOString().split("T")[0];
+const { count } = await supabase
+  .from("documents")
+  .select("id", { count: "exact", head: true })
+  .eq("owner_id", userId)
+  .gte("uploaded_at", today)
+  .not("source", "eq", "manual");
+
+if ((count ?? 0) >= 20) {
+  throw new Error("Tageslimit für automatische Erkennung erreicht (max. 20 pro Tag).");
+}
+```
 
 ---
 
@@ -282,37 +432,38 @@ Handschriftliche Felder bekommen automatisch niedrigere Confidence → orange ma
 
 | Datei | Zweck |
 |-------|-------|
-| `src/lib/document-extract.ts` | Gemini API Integration + Typen (Server-only) |
+| `src/lib/document-extract.ts` | Gemini API Integration, transformToExtractedData, buildPrompt |
 | `src/lib/__tests__/document-extract.test.ts` | Tests mit Mock-Responses |
-| `src/components/immobilien/LeaseUploadDialog.tsx` | Mietvertrag-Upload + vorausgefülltes Formular |
-| `src/components/finanzen/InvoiceUploadDialog.tsx` | Rechnung-Upload + vorausgefülltes Expense-Formular |
-| `src/components/shared/ExtractedField.tsx` | Shared Wrapper: blauer/oranger Rahmen + Snippet |
-| `supabase/migrations/005_extraction_fields.sql` | Neue DB-Felder |
+| `src/components/immobilien/LeaseUploadDialog.tsx` | Mietvertrag-Upload + Formular |
+| `src/components/finanzen/InvoiceUploadDialog.tsx` | Rechnung-Upload + Formular |
+| `src/components/shared/ExtractedField.tsx` | Shared Wrapper |
+| `src/components/shared/DocumentPreview.tsx` | PDF/Bild-Preview (embed/img) |
+| `supabase/migrations/005_extraction_fields.sql` | DB-Felder |
 
 ### Modifizierte Dateien
 
 | Datei | Änderung |
 |-------|----------|
-| `src/app/immobilien/page.tsx` | Button "Mietvertrag hochladen" |
-| `src/app/finanzen/page.tsx` | Button "Rechnung hochladen" |
-| `src/app/immobilien/actions.ts` | `createFromLease()` + `extractLeaseAction()` |
-| `src/app/finanzen/actions.ts` | `createExpenseFromInvoice()` + `extractInvoiceAction()` |
-| `src/types/database.ts` | Neue Felder: `units.utilities_advance`, `units.deposit`, `documents.source`, `documents.extraction_metadata` |
+| `src/app/immobilien/page.tsx` | Button "Dokument hochladen" |
+| `src/app/finanzen/page.tsx` | Button "Dokument hochladen" |
+| `src/app/immobilien/actions.ts` | `classifyAndExtractAction()`, `createFromLease()` |
+| `src/app/finanzen/actions.ts` | `createExpenseFromInvoice()` |
+| `src/types/database.ts` | 4 neue Felder (siehe oben) |
 | `src/components/dokumente/UploadDialog.tsx` | Hinweis bei Kategorie "Vertrag"/"Rechnung" |
+| `next.config.ts` | `camera=(self)` in Permissions-Policy |
+| `.env.local.example` | `GEMINI_API_KEY`, `GEMINI_MODEL_NAME` |
 | `package.json` | `@google/generative-ai` |
-| `.env.local` | `GEMINI_API_KEY` |
 
 ### Interfaces
 
 ```typescript
 export interface ExtractedLeaseData {
-  // Immobilie
+  documentType: "mietvertrag";
   propertyName?: string;
   street?: string;
   zipCode?: string;
   city?: string;
-  tightHousingMarket?: boolean;   // Auto aus PLZ-Liste
-  // Unit
+  tightHousingMarket?: boolean;
   unitName?: string;
   areaSqm?: number;
   rooms?: number;
@@ -321,33 +472,31 @@ export interface ExtractedLeaseData {
   warmRent?: number;
   utilitiesAdvance?: number;
   deposit?: number;
-  // Mieter
   tenantFirstName?: string;
   tenantLastName?: string;
-  contractStart?: string;         // DD.MM.YYYY
+  contractStart?: string;
   contractEnd?: string;
   email?: string;
   phone?: string;
   noticePeriod?: string;
-  leaseType?: string;             // regular/staffel/index
-  // Meta
-  extractedFields: string[];      // JSON-serialisierbar
+  extractedFields: string[];
   snippets: Record<string, string>;
   confidence: Record<string, number>;
 }
 
 export interface ExtractedInvoiceData {
+  documentType: "rechnung";
   title?: string;
   amount?: number;
-  date?: string;                  // DD.MM.YYYY
+  date?: string;
   description?: string;
-  category?: string;
+  category?: string;    // ExpenseCategory enum value
   isRecoverable?: boolean;
-  iban?: string;
   extractedFields: string[];
   snippets: Record<string, string>;
   confidence: Record<string, number>;
 }
+// IBAN wird NICHT in Interface/Datenbank gespeichert (I7 Fix)
 ```
 
 ### `ExtractedField` — Props
@@ -361,66 +510,87 @@ interface ExtractedFieldProps {
   extractedFields: string[];
 }
 ```
-- `confidence ≥ 0.85`: blauer Rahmen + Snippet
-- `confidence 0.5-0.84`: oranger Rahmen + Snippet + "⚠ Unsicher"
-- `confidence < 0.5 oder nicht in extractedFields`: kein Rahmen (manuell)
-- User ändert Wert: Rahmen bleibt, Snippet bleibt
+- `confidence ≥ 0.85 + in extractedFields`: blauer Rahmen + Snippet
+- `confidence 0.5-0.84 + in extractedFields`: oranger Rahmen + Snippet + "⚠ Unsicher"
+- Nicht in `extractedFields`: kein Rahmen (manuell/nicht gefunden)
+
+### `DocumentPreview` — Komponente
+
+```typescript
+interface DocumentPreviewProps {
+  file: File;
+  className?: string;
+}
+```
+- PDF: `<embed src={objectURL} type="application/pdf" />`
+- Bilder: `<img src={objectURL} />`
+- Desktop: Side-by-side neben Formular
+- Mobile: Einklappbar oben ("Dokument anzeigen/ausblenden")
 
 ### Server Actions
 
-**`extractLeaseAction(formData: FormData): Promise<ExtractedLeaseData>`**
+**`classifyAndExtractAction(filePath: string, mimeType: string): Promise<ExtractedLeaseData | ExtractedInvoiceData>`**
 
 ```
 1. Auth-Check
-2. File aus FormData lesen (< 10MB)
-3. Gemini API Call mit Dokument + Lease-Prompt
-4. JSON parsen, Confidence filtern (< 0.5 → null)
-5. Auto: tightHousingMarket aus PLZ-Liste
-6. Auto: propertyName aus Street+City wenn beides vorhanden
-7. Return ExtractedLeaseData
+2. Rate-Limit Check (max 20/Tag)
+3. File aus Supabase Storage lesen → Buffer
+4. Content-Hash prüfen → cached? Return cached
+5. Owner-Name aus Profil laden
+6. Gemini API Call mit responseSchema + 15s Timeout
+7. transformToExtractedData (Sanity Checks, Auto-PLZ, Auto-PropertyName)
+8. Return result
 ```
 
 **`createFromLease(formData: FormData): Promise<{ propertyId: string; error?: string }>`**
 
-File-Upload passiert **client-seitig** direkt zu Supabase Storage. Action erhält nur `file_path`.
-
 ```
-Params via FormData:
-  file_path, file_name
-  property_mode: "new" | "existing", property_id?
-  property_name, street, zip_code, city, type, tight_housing_market, notes
-  unit_mode: "new" | "existing", unit_id?
-  unit_name, area_sqm, rooms, floor, current_rent, utilities_advance, deposit
-  tenant_mode: "new" | "existing", tenant_id?
-  first_name, last_name, contract_start, contract_end, email, phone
+Params: file_path, file_name, extraction_hash,
+  property_mode, property_id?, property_name, street, zip_code, city, type,
+  tight_housing_market, notes,
+  unit_mode, unit_id?, unit_name, area_sqm, rooms, floor, current_rent,
+  utilities_advance, deposit,
+  tenant_mode, tenant_id?, first_name, last_name, contract_start,
+  contract_end, email, phone
 
 Ablauf:
-  1. Auth-Check
-  2. Property erstellen oder bestehende (verify ownership)
-  3. Unit erstellen (status: "occupied") oder bestehende
-  4. Tenant erstellen oder bestehenden verknüpfen
-  5. Document-Record (source="lease_extraction", extraction_metadata)
-  6. revalidatePath, return { propertyId }
-  Bei Teilerfolg: return { propertyId, error: "Details..." }
+  1. Auth + Idempotenz-Check (extraction_hash)
+  2. Duplikat-Check (PLZ+Stadt+Straße)
+  3. Property erstellen/verwenden
+  4. Unit erstellen (status: "occupied")/verwenden
+  5. Tenant erstellen/verknüpfen
+  6. Document-Record (source, extraction_metadata mit file_hash)
+  7. Auto-Event: wenn contractEnd → events INSERT contract_expiry (reminder_days: 90)
+  8. revalidatePath, return { propertyId }
 ```
-
-**`extractInvoiceAction(formData: FormData): Promise<ExtractedInvoiceData>`**
-
-Wie extractLeaseAction, aber mit Rechnung-spezifischem Prompt.
 
 **`createExpenseFromInvoice(formData: FormData): Promise<void>`**
 
 ```
-1. Auth-Check
-2. INSERT expenses (receipt_path = file_path)
-3. INSERT documents (source="invoice_extraction", extraction_metadata)
-4. revalidatePath
+Params: file_path, file_name, title, amount, expense_date, category,
+  property_id, description, is_recoverable
+
+Ablauf:
+  1. Auth
+  2. INSERT expenses (receipt_path = file_path)
+  3. INSERT documents (source="invoice_extraction")
+  4. revalidatePath
 ```
 
-### Kaskaden-Reset
+---
 
-- Property-Toggle wechselt → Unit + Mieter reset zu "Neu"
-- Unit-Toggle wechselt → Mieter reset zu "Neu"
+## Datenschutz
+
+Dokumente werden zur Analyse an Google Gemini API gesendet. Der Upload-Dialog zeigt einen einmaligen Hinweis:
+
+> "Ihre Dokumente werden zur automatischen Erkennung an einen KI-Service (Google) gesendet. Die Daten werden dort nicht dauerhaft gespeichert. [Mehr erfahren] [Verstanden]"
+
+Bei "Verstanden" → Preference wird in localStorage gespeichert, Hinweis erscheint nicht mehr.
+
+Für SaaS-Betrieb erforderlich (nicht im Scope dieser Implementierung):
+- Google AI DPA (Data Processing Agreement)
+- DPIA-Dokumentation
+- Datenschutzerklärung aktualisieren
 
 ---
 
@@ -428,46 +598,51 @@ Wie extractLeaseAction, aber mit Rechnung-spezifischem Prompt.
 
 | Situation | Verhalten |
 |-----------|----------|
-| **Gemini API Error / Timeout** | "Dokument konnte nicht analysiert werden. Bitte Felder manuell ausfüllen." Formular öffnet leer. Dokument wird trotzdem gespeichert. |
-| **Gemini liefert ungültiges JSON** | Fallback: Formular leer + gleicher Hinweis |
-| **Foto zu unscharf** | Gelber Hinweis (nie blockieren): "Foto ist etwas unscharf." |
-| **Foto zu dunkel** | Gelber Hinweis: "Foto ist zu dunkel." |
-| **Datei zu groß (>10 MB)** | Client-seitig: "Datei zu groß (max. 10 MB)." |
-| **Kein API Key konfiguriert** | Formular öffnet leer + Hinweis: "Automatische Erkennung nicht verfügbar." Manuell weiter. |
-| **Partial Creation** | Redirect + persistenter Toast mit Details |
-| **Duplikat-Adresse** | Check + Warnung mit Option bestehende zu nutzen |
-
-**Wichtig:** Das Feature funktioniert IMMER — auch wenn die AI ausfällt. Der User kann jedes Feld manuell ausfüllen. AI ist ein Bonus, keine Voraussetzung.
+| **Gemini Timeout (>15s)** | AbortController → "Analyse hat zu lange gedauert. Bitte Felder manuell ausfüllen." |
+| **Gemini API Error / 5xx** | "Dokument konnte nicht analysiert werden. Bitte Felder manuell ausfüllen." |
+| **Gemini Rate Limit (429)** | Einmal retry nach 2s. Bei erneutem 429: Fallback zu leerem Formular. |
+| **Gemini Content Safety Filter** | "Das Dokument konnte nicht verarbeitet werden. Bitte Felder manuell ausfüllen." |
+| **Kein API Key** | Formular öffnet leer + "Automatische Erkennung nicht verfügbar." |
+| **Tageslimit erreicht (20/Tag)** | "Tageslimit erreicht. Bitte Felder manuell ausfüllen." |
+| **Foto unscharf** | Gelber Hinweis (nie blockieren) |
+| **Foto zu dunkel** | Gelber Hinweis (nie blockieren) |
+| **Datei >10 MB** | Client-seitig: "Datei zu groß (max. 10 MB)." |
+| **Duplikat (gleicher Hash)** | Cached Result verwenden + Hinweis "Dieses Dokument wurde bereits analysiert." |
+| **Partial Creation** | Redirect + Toast mit Details |
+| **Duplikat-Adresse** | Warnung + Option bestehende Immobilie zu nutzen |
+| **Dokumenttyp "sonstiges"** | "Typ nicht erkannt. Möchten Sie es als Mietvertrag oder Rechnung behandeln?" |
 
 ---
 
 ## Barrierefreiheit
 
 - Alle Felder: `min-h-[48px]`, `text-base`, `<Label>` mit `htmlFor`
-- `<ExtractedField>`: blauer/oranger Rahmen + `aria-description="Aus Dokument erkannt: [snippet]"`
+- `<ExtractedField>`: blauer/oranger Rahmen + `aria-description`
 - Dialog: `max-h-[90vh] overflow-y-auto`, Escape-Key, Focus-Trap
-- Section-Headers sticky beim Scrollen
-- Mobile: "Foto aufnehmen" + "Datei auswählen" als separate große Buttons (56px+)
-- Upload: Drag-and-Drop + klassischer Picker
-- Button-Subtexte: "Daten werden automatisch erkannt"
-- Fehlermeldungen: deutsch, inline, nicht-blockierend
+- Section-Headers sticky
+- Mobile: "Foto aufnehmen" + "Datei auswählen" als separate Buttons (56px+)
+- Drag-and-Drop + klassischer Picker
+- Fehlermeldungen: deutsch, inline, nie blockierend
 - Optionale Felder eingeklappt
-- Bestätigungs-Zusammenfassung vor "Alles anlegen"
-- Qualitäts-Hinweise für Fotos (unscharf/dunkel) — nie blockierend
+- Zusammenfassung vor Bestätigung
+- Abbrechen-Button während AI-Analyse
+- Dokument-Preview neben Formular (Desktop: side-by-side, Mobile: einklappbar)
 
 ---
 
-## Nicht im Scope (bewusst)
+## Nicht im Scope
 
-- Nebenkostenabrechnung-Extraktion (verschiedene Formate pro Hausverwaltung)
+- Nebenkostenabrechnung-Extraktion
 - Mieterhöhungsschreiben-Import
 - Kündigungsschreiben-Erkennung
 - Volltextsuche über Dokumentinhalte
-- Batch-Upload (aber "Noch einen hochladen?" existiert)
-- Nachtrag-Flow (Mietänderung für bestehende Unit)
+- Batch-Upload (aber "Noch ein Dokument?" existiert)
+- Nachtrag-Flow
 - Re-Extraktion aus bereits hochgeladenen Dokumenten
 - Word/DOCX-Support
-- Offline-Extraktion (braucht Internet für Gemini API)
+- Offline-Extraktion
+- Streaming/Progressive Feld-Befüllung (Phase 2 Optimierung)
+- Learning from User Corrections
 
 ---
 
@@ -475,30 +650,23 @@ Wie extractLeaseAction, aber mit Rechnung-spezifischem Prompt.
 
 | # | Entscheidung | Begründung |
 |---|-------------|-----------|
-| D1 | **AI-First, kein Regex** | AI ist bei allem besser: Kontext, Handschrift, Layout, Tabellen. Regex-Wartung entfällt. |
-| D2 | **Gemini 3 Flash** | Beste Preis/Leistung (DocVQA 93.1, ~0,001€/Seite). Bester bei Scans. |
-| D3 | **PDF + JPG + PNG akzeptiert** | Senioren fotografieren Dokumente. AI liest beides nativ. |
-| D4 | Extraction auf Feature-Seiten, nicht Dokumente-Seite | Nutzer denkt "Immobilie anlegen" nicht "Dokument hochladen" |
-| D5 | "Manuell eingeben" bleibt immer verfügbar | Kein Nutzer wird gezwungen, AI zu nutzen |
-| D6 | Optionale Felder eingeklappt | Max 3 Aktionen pro Screen (PRD) |
-| D7 | Snippet + Confidence pro Feld | Nutzer sieht woher der Wert stammt + wie sicher die AI ist |
-| D8 | Sequenzielle Erstellung mit Error-Messaging | Kein falsches Atomizitäts-Versprechen |
-| D9 | `extractedFields: string[]` statt `Set<string>` | JSON-serialisierbar |
-| D10 | Duplikat-Check vor Property-Erstellung | Verhindert Doppel-Immobilien |
-| D11 | Bestehende Immobilie/Unit/Mieter auswählbar | Unterstützt Mehrfamilienhäuser |
-| D12 | Bestätigungs-Zusammenfassung | Senior sieht was passiert bevor er klickt |
-| D13 | Auto-Angespannter-Wohnungsmarkt aus PLZ | Hoher Impact für Mieterhöhungs-Schutzlogik |
-| D14 | Storage: Contracts `{userId}/contracts/`, Receipts `{userId}/receipts/` | Konsistent mit existierenden Patterns |
-| D15 | `source` + `extraction_metadata` auf documents | Provenance + Debugging |
-| D16 | Qualitäts-Feedback für Fotos (Canvas-basiert) | Hilft Senioren bessere Fotos zu machen, blockiert nie |
-| D17 | AI-Fallback = manuelles Formular | Feature funktioniert immer, auch ohne API |
-| D18 | Mobile: separate Buttons "Foto aufnehmen" / "Datei auswählen" | `capture="environment"` öffnet Kamera nativ auf Mobile |
-
-## Fallback-Strategie (kein API Key / API down)
-
-Wenn `GEMINI_API_KEY` nicht konfiguriert oder API nicht erreichbar:
-- Upload funktioniert trotzdem
-- Formular öffnet sich leer
-- Hinweis: "Automatische Erkennung ist nicht verfügbar. Bitte Felder manuell ausfüllen."
-- Alle Felder manuell ausfüllbar
-- **Zero degradation** — das Feature ist ein "Alles-in-einem-Schritt" Dialog, auch ohne AI wertvoll
+| D1 | AI-First, kein Regex | AI besser bei allem: Kontext, Handschrift, Tabellen. Ein Code-Pfad. |
+| D2 | Gemini 3 Flash | Beste Preis/Leistung. Model-Name konfigurierbar via Env-Var. |
+| D3 | PDF + JPG + PNG | Senioren fotografieren Dokumente. AI liest beides nativ. |
+| D4 | `responseSchema` statt JSON-im-Prompt | Garantiert valides JSON auf Token-Ebene. Kein JSON.parse-Risiko. |
+| D5 | One-Shot Beispiel im Prompt | Lehrt Kalt/Warmmiete-Unterscheidung — häufigster Fehler. |
+| D6 | Owner-Name im Prompt | Verhindert Vermieter/Mieter-Verwechslung. |
+| D7 | Auto-Dokumenttyp-Erkennung | Ein Button statt zwei. Weniger kognitive Last. |
+| D8 | Client-seitig zu Storage → filePath an Server Action | Umgeht 1MB Body-Limit von Server Actions. |
+| D9 | 15s Timeout + AbortController | Verhindert endloses Warten. |
+| D10 | Sanity-Checks nach Extraction | LLM-Confidence ist unzuverlässig. Harte Grenzwerte fangen Ausreißer. |
+| D11 | Content-Hash Cache | Verhindert doppelte API-Calls bei wiederholtem Upload. |
+| D12 | Rate Limit 20/Tag | Kostenschutz gegen Missbrauch. |
+| D13 | IBAN nicht persistieren | Sensible Bankdaten nur transient im Formular, nie in DB. |
+| D14 | Auto-Kalender-Event aus contractEnd | Upload → alles angelegt inkl. Erinnerung. Magisches Gefühl. |
+| D15 | Dokument-Preview neben Formular | Nutzer kann Werte visuell verifizieren ohne Dokument separat zu öffnen. |
+| D16 | Datenschutz-Hinweis bei erstem Upload | DSGVO-Transparenz ohne jeden Upload zu nerven. |
+| D17 | camera=(self) statt camera=() | Erlaubt Mobile-Kamera für Foto-Upload. |
+| D18 | Fallback = manuelles Formular | Feature funktioniert immer, auch ohne API. |
+| D19 | Idempotenz via extraction_hash | Verhindert Doppel-Erstellung bei Double-Click. |
+| D20 | Closed-Enum Categories im Invoice-Prompt | Gemini mappt direkt auf ExpenseCategory — kein Post-Processing. |
