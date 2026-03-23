@@ -1,4 +1,4 @@
-# Dokument-Upload mit Datenextraktion — Design Spec
+# Dokument-Upload mit Datenextraktion — Design Spec (v2)
 
 ## Ziel
 
@@ -14,11 +14,26 @@ Nutzer lädt ein Dokument hoch und die App befüllt sich selbst. Weniger Tippen,
 
 ## Tech Stack
 
-- `pdfjs-dist@4.x` — PDF-Text-Extraktion im Browser
-  - Worker-Strategie: `GlobalWorkerOptions.workerSrc` zeigt auf CDN (`cdnjs.cloudflare.com/ajax/libs/pdf.js/4.x/pdf.worker.min.mjs`). Kein Webpack/Turbopack-Config nötig.
-  - Alternativ: Worker-Datei nach `public/pdf.worker.min.mjs` kopieren via postinstall-Script
-- Regex-Patterns für: Datumsformate (`DD.MM.YYYY`), Währungsbeträge (`X.XXX,XX EUR`/`€`), IBANs, PLZ
-- Existierende Formular-Komponenten (PropertyForm, AddUnitDialog, AddExpenseDialog)
+- `pdfjs-dist` (exact pinned version, z.B. `"4.0.379"`) — PDF-Text-Extraktion im Browser
+  - **Worker-Strategie:** Worker-Datei nach `public/pdf.worker.min.mjs` kopieren via `postinstall`-Script in `package.json`. KEIN CDN — vermeidet CSP-Probleme mit den existierenden Security Headers.
+  - `postinstall`-Script: `"postinstall": "cp node_modules/pdfjs-dist/build/pdf.worker.min.mjs public/"`
+- Regex-Patterns für: Datumsformate, Währungsbeträge, IBANs, PLZ, Zimmer, Stockwerk
+- Existierende Dialog-Patterns (AddExpenseDialog, UploadDialog)
+
+## DB-Migration (005_extraction_fields.sql)
+
+```sql
+-- Felder die der Spec braucht aber in der DB fehlen
+ALTER TABLE units ADD COLUMN IF NOT EXISTS utilities_advance decimal;
+ALTER TABLE units ADD COLUMN IF NOT EXISTS deposit decimal;
+
+-- Provenance-Tracking für Dokumente
+ALTER TABLE documents ADD COLUMN IF NOT EXISTS source text DEFAULT 'manual';
+-- Values: 'manual', 'lease_extraction', 'invoice_extraction'
+
+-- Phase 2 Vorbereitung
+ALTER TABLE documents ADD COLUMN IF NOT EXISTS extraction_metadata jsonb;
+```
 
 ---
 
@@ -28,113 +43,144 @@ Nutzer lädt ein Dokument hoch und die App befüllt sich selbst. Weniger Tippen,
 
 **Einstiegspunkt:** Immobilien-Seite → "Immobilie anlegen"-Dialog
 
-Aktuell:
-```
-[+ Neue Immobilie] → Formular (Name, Adresse, Typ, Notizen)
-```
-
-Neu:
 ```
 [+ Neue Immobilie]
-  ├── [Manuell eingeben]     → bestehendes Formular (unverändert)
-  └── [Mietvertrag hochladen] → Upload → erweitertes Formular
+  ├── [Manuell eingeben]          → bestehendes Formular (unverändert)
+  └── [Mietvertrag hochladen]     → Upload → erweitertes Formular
+       "Daten werden automatisch
+        aus dem PDF übernommen"
 ```
 
-**Erweitertes Formular nach Upload:**
+**Upload-Bereich:**
+- Drag-and-Drop Zone + klassischer File-Picker (Pattern von `UploadDialog.tsx`)
+- `accept="application/pdf"`, max 10 MB
+- Nach Upload: Spinner "Dokument wird gelesen..." (während pdfjs-dist arbeitet)
+- Wenn Regex nichts findet: "Keine Daten erkannt. Bitte Felder manuell ausfüllen."
+
+**Formular (max-h-[90vh] overflow-y-auto, Escape-Key zum Schließen):**
 
 ```
-┌─────────────────────────────────────────┐
-│  Mietvertrag hochgeladen ✓              │
-│  Mietvertrag_Mueller.pdf (2.4 MB)       │
-│                                         │
-│  ── Immobilie ──                        │
-│  Bezeichnung:  [____________________]   │
-│  Straße:       [____________________]   │
-│  PLZ:          [10115_______________]   │  ← Regex-Vorschlag
-│  Ort:          [Berlin______________]   │  ← Regex-Vorschlag
-│  Typ:          [Mehrfamilienhaus  ▾]    │
-│                                         │
-│  ── Wohnung ──                          │
-│  Bezeichnung:  [Wohnung 3. OG links____]│
-│  Fläche (m²):  [65________________]     │  ← Regex-Vorschlag
-│  Kaltmiete:    [750,00_____________] €  │  ← Regex-Vorschlag
-│                                         │
-│  ── Mieter ──                           │
-│  Vorname:      [Max__________________]  │
-│  Nachname:     [Müller_______________]  │
-│  Mietbeginn:   [01.03.2024__________]   │  ← Regex-Vorschlag
-│  NK-Vorausz.:  [200,00_____________] €  │  ← Regex-Vorschlag
-│                                         │
-│  ── Optionale Felder ──  [aufklappen ▾] │
-│  Kündigungsfrist: [3 Monate__________]  │
-│  Kaution:         [2.250,00________] €  │  ← Regex-Vorschlag
-│  Angespannter     [☐] ℹ                │
-│    Wohnungsmarkt                        │
-│                                         │
-│  [Alles anlegen]        [Abbrechen]     │
-│                                         │
-│  ℹ Felder mit Rahmen wurden aus dem     │
-│    Dokument erkannt. Bitte prüfen.      │
-└─────────────────────────────────────────┘
+┌──────────────────────────────────────────┐
+│  Mietvertrag hochgeladen ✓               │
+│  Mietvertrag_Mueller.pdf (2.4 MB)        │
+│                                          │
+│  ── Immobilie ──                         │
+│  [wenn properties.length > 0:]           │
+│  (●) Neue Immobilie                      │
+│  ( ) Bestehende → [Musterstr. 5    ▾]   │
+│  [wenn properties.length === 0: kein     │
+│   Toggle, direkt "Neue Immobilie"]       │
+│                                          │
+│  Bezeichnung:  [Berlin, 10115______]     │  ← Auto: PLZ+Stadt
+│  Straße:       [___________________]     │
+│  PLZ:          [10115______________]     │  ← Regex
+│  Ort:          [Berlin_____________]     │  ← Regex
+│  Typ:          [Mehrfamilienhaus  ▾]     │
+│                                          │
+│  ── Wohnung ──                           │
+│  [wenn bestehende Immobilie gewählt +    │
+│   Units vorhanden:]                      │
+│  (●) Neue Wohnung                        │
+│  ( ) Bestehende → [Whg 1. OG       ▾]   │
+│                                          │
+│  Bezeichnung:  [___________________]     │
+│  Fläche (m²):  [65_________________]     │  ← Regex
+│  Zimmer:       [3__________________]     │  ← Regex (NEU)
+│  Stockwerk:    [2__________________]     │  ← Regex (NEU)
+│  Kaltmiete:    [750,00_____________] €   │  ← Regex
+│    └ "Erkannt aus: 'Kaltmiete: 750,00'"  │  ← Snippet (K3)
+│                                          │
+│  ── Mieter ──                            │
+│  [wenn bestehende Unit gewählt +         │
+│   Mieter vorhanden:]                     │
+│  (●) Neuer Mieter                        │
+│  ( ) Bestehender → [Max Müller     ▾]    │
+│                                          │
+│  Vorname:      [___________________]     │
+│  Nachname:     [___________________]     │
+│  Mietbeginn:   [01.03.2024________]      │  ← Regex
+│    └ "(wird auch als Einzugsdatum        │
+│       verwendet)"                        │
+│  NK-Vorausz.:  [200,00_____________] €   │  ← Regex
+│                                          │
+│  ── Optionale Felder ──  [aufklappen ▾]  │
+│  Kaution:         [2.250,00________] €   │  ← Regex
+│  Vertragsende:    [_______________]      │  (befristete Verträge)
+│  E-Mail:          [_______________]      │
+│  Telefon:         [_______________]      │
+│  Angespannter     [✓] ℹ                 │  ← Auto wenn PLZ matched
+│    Wohnungsmarkt                         │
+│                                          │
+│  ── Zusammenfassung ──                   │
+│  "Es werden angelegt:                    │
+│   • Immobilie: Berlin, 10115             │
+│   • Wohnung: 65m², 750€ Kaltmiete       │
+│   • Mieter: (manuell eingeben)           │
+│   • Dokument: Mietvertrag_Mueller.pdf"   │
+│                                          │
+│  [Alles anlegen]        [Abbrechen]      │
+│                                          │
+│  ℹ Felder mit blauem Rahmen wurden aus   │
+│    dem Dokument erkannt. Bitte prüfen.   │
+└──────────────────────────────────────────┘
 ```
 
 **Was passiert bei "Alles anlegen":**
-1. Property wird erstellt (oder existierende ausgewählt)
-2. Unit wird erstellt
-3. Tenant wird erstellt
-4. Dokument wird in Supabase Storage hochgeladen (Pfad: `{userId}/{timestamp}-{sanitizedName}`) und in der `documents`-Tabelle verknüpft (`property_id`, `unit_id`, `tenant_id`, `category="contract"`)
-5. Redirect zur Property-Detail-Seite
+1. Duplikat-Check: Existiert eine Property mit gleicher PLZ+Stadt+Straße? → Hinweis: "Eine Immobilie mit dieser Adresse existiert bereits. Bestehende verwenden?"
+2. Property erstellen (oder existierende verwenden)
+3. Unit erstellen mit `status: "occupied"` (oder existierende verwenden)
+4. Tenant erstellen (oder existierenden verknüpfen)
+5. Dokument in Supabase Storage hochladen (Pfad: `{userId}/contracts/{timestamp}-{sanitizedName}`)
+6. Document-Record in DB: `property_id`, `unit_id`, `tenant_id`, `category="contract"`, `source="lease_extraction"`, `title` auto-generiert aus Dateiname
+7. Redirect zur Property-Detail-Seite
 
-**Transaktions-Strategie:** Supabase hat keine Client-seitigen Multi-Table-Transactions. Wir akzeptieren partielle Erstellung mit klarem Error-Messaging: Wenn z.B. Tenant-Insert fehlschlägt nachdem Property + Unit erstellt wurden, zeigt die App: "Immobilie und Wohnung wurden angelegt, aber der Mieter konnte nicht erstellt werden. Bitte manuell hinzufügen." Kein stilles Verschlucken. Für Phase 2+ kann ein Supabase RPC (PostgreSQL-Funktion) echte Atomizität liefern.
+**Transaktions-Strategie:** Sequenziell. Bei Teilerfolg: Redirect zur Property-Detail-Seite + persistenter Toast: "Immobilie und Wohnung wurden angelegt. Mieter konnte nicht erstellt werden — bitte manuell hinzufügen." Bei komplettem Fehlschlag: Fehlermeldung im Dialog, kein Redirect. Bei Storage-Fehlschlag nach Entity-Erstellung: Entities bleiben, Toast "Dokument konnte nicht gespeichert werden."
 
-**Existierende Immobilie:** `LeaseUploadDialog` erhält `properties: Property[]` als Prop (wie `AddExpenseDialog`). Oben im Formular ein Toggle:
-
-```
-(●) Neue Immobilie anlegen
-( ) Bestehende Immobilie auswählen → [Dropdown mit Immobilien ▾]
-```
-
-Bei "Bestehende": Immobilie-Felder (Name, Adresse, Typ) werden ausgeblendet. Es werden nur Unit + Tenant + Dokument angelegt. Zusätzlich kann bei bestehender Immobilie auch eine bestehende Unit ausgewählt werden (Dropdown), dann nur Tenant + Dokument.
+**Nach Erfolg:** Optional "Noch einen Mietvertrag hochladen?" statt sofortigem Redirect, mit vorausgewählter gleicher Immobilie.
 
 ### Flow 2: Rechnung/Beleg hochladen → Expense anlegen
 
-**Einstiegspunkt:** Finanzen-Seite → "Ausgabe erfassen"-Dialog
+**Einstiegspunkt:** Finanzen-Seite
 
-Aktuell:
-```
-[+ Neue Ausgabe] → Formular (Betrag, Datum, Kategorie, Immobilie, Beschreibung)
-```
-
-Neu:
 ```
 [+ Neue Ausgabe]
-  ├── [Manuell eingeben]        → bestehendes Formular (unverändert)
-  └── [Rechnung hochladen]      → Upload → vorausgefülltes Formular
+  ├── [Manuell eingeben]          → bestehendes Formular (unverändert)
+  └── [Rechnung hochladen]        → Upload → vorausgefülltes Formular
+       "Betrag und Datum werden
+        automatisch erkannt"
 ```
 
-**Formular nach Upload:**
+**Formular:**
 
 ```
-┌─────────────────────────────────────────┐
-│  Rechnung hochgeladen ✓                 │
-│  Handwerker_Rechnung_2026.pdf           │
-│                                         │
-│  Betrag:       [1.250,00___________] €  │  ← Regex-Vorschlag
-│  Datum:        [15.02.2026_________]    │  ← Regex-Vorschlag
-│  Beschreibung: [____________________]   │
-│  Kategorie:    [Reparatur/Wartung  ▾]   │
-│  Immobilie:    [Musterstraße 5     ▾]   │
-│  Umlagefähig:  [✓]                      │
-│                                         │
-│  [Speichern]            [Abbrechen]     │
-└─────────────────────────────────────────┘
+┌──────────────────────────────────────────┐
+│  Rechnung hochgeladen ✓                  │
+│  Handwerker_Rechnung_2026.pdf            │
+│                                          │
+│  Titel:        [Handwerker_Rechnung_2026]│  ← aus Dateiname
+│  Betrag:       [1.250,00___________] €   │  ← Regex
+│    └ "Erkannt aus: '1.250,00 EUR'"       │  ← Snippet
+│  Datum:        [15.02.2026_________]     │  ← Regex
+│  Beschreibung: [___________________]     │
+│  Kategorie:    [Reparatur/Wartung  ▾]    │
+│  Immobilie:    [Musterstraße 5     ▾]    │
+│  Umlagefähig:  [✓]                       │
+│                                          │
+│  [Speichern]            [Abbrechen]      │
+└──────────────────────────────────────────┘
 ```
 
-### Flow 3: Dokument-Seite Upload (unverändert)
+**Storage-Pfad:** `{userId}/receipts/{timestamp}-{sanitizedName}` (konsistent mit bestehendem `ReceiptUpload` Pattern).
 
-Die Dokumente-Seite bleibt wie sie ist — reiner Upload ohne Datenextraktion. Der Nutzer der "nur ein Dokument ablegen will" wird nicht mit Formularen belästigt.
+**Document-Record:** Wird zusätzlich in `documents`-Tabelle erstellt (`category="invoice"`, `source="invoice_extraction"`), damit das Dokument auch auf der Dokumente-Seite suchbar ist.
 
-Die Extraction-Flows leben **auf den jeweiligen Feature-Seiten** (Immobilien, Finanzen), nicht auf der Dokumente-Seite.
+### Flow 3: Dokument-Seite (Hinweis auf Feature-Seiten)
+
+Die Dokumente-Seite bleibt unverändert — reiner Upload ohne Extraktion. **NEU:** Wenn der Nutzer Kategorie "Vertrag" wählt, erscheint ein Hinweis:
+
+> "Tipp: Auf der Immobilien-Seite können Sie einen Mietvertrag hochladen und die Daten werden automatisch übernommen."
+
+Gleicher Hinweis bei Kategorie "Rechnung" → zeigt auf Finanzen-Seite.
 
 ---
 
@@ -146,25 +192,41 @@ Die Extraction-Flows leben **auf den jeweiligen Feature-Seiten** (Immobilien, Fi
 // Deutsche Datumsformate
 /(\d{1,2})\.(\d{1,2})\.(\d{4})/g
 // "01.03.2024", "1.3.2024"
+// Post-Regex: Validierung ob gültiges Datum (kein 31.02.)
 
-// Währungsbeträge
-/(\d{1,3}(?:\.\d{3})*,\d{2})\s*(?:EUR|€)/g
-// "750,00 EUR", "1.250,00 €", "750,00€"
+// Währungsbeträge — Betrag VOR Symbol
+/(\d{1,3}(?:\.\d{3})*(?:,\d{2})?(?:,-)?)\s*(?:EUR|Euro|€)/gi
+// "750,00 EUR", "1.250,00 €", "750,00€", "750,- EUR", "750 Euro"
 
-// Auch ohne EUR/€ nach Schlüsselwort
-/(?:Kaltmiete|Nettomiete|Grundmiete|Mietzins)[:\s]*(\d{1,3}(?:\.\d{3})*,\d{2})/gi
+// Währungsbeträge — Symbol VOR Betrag
+/(?:EUR|€)\s*(\d{1,3}(?:\.\d{3})*(?:,\d{2})?)/gi
+// "EUR 750,00", "€ 1.250,00"
+
+// Kaltmiete nach Schlüsselwort (inkl. Nettokaltmiete)
+/(?:Nettokaltmiete|Kaltmiete|Nettomiete|Grundmiete|Mietzins)[:\s]*(\d{1,3}(?:\.\d{3})*(?:,\d{2})?(?:,-)?)\s*(?:EUR|Euro|€)?/gi
+
+// Warmmiete (für Auto-Berechnung NK = Warmmiete - Kaltmiete)
+/(?:Warmmiete|Bruttomiete|Gesamtmiete)[:\s]*(\d{1,3}(?:\.\d{3})*(?:,\d{2})?(?:,-)?)\s*(?:EUR|Euro|€)?/gi
 
 // Nebenkosten-Vorauszahlung
-/(?:Nebenkosten|Betriebskosten|Vorauszahlung)[:\s]*(\d{1,3}(?:\.\d{3})*,\d{2})/gi
+/(?:Nebenkosten|Betriebskosten|Vorauszahlung|Nebenkostenvorauszahlung)[:\s]*(\d{1,3}(?:\.\d{3})*(?:,\d{2})?)\s*(?:EUR|Euro|€)?/gi
 
 // Kaution
-/(?:Kaution|Sicherheitsleistung)[:\s]*(\d{1,3}(?:\.\d{3})*,\d{2})/gi
+/(?:Kaution|Sicherheitsleistung|Mietkaution)[:\s]*(\d{1,3}(?:\.\d{3})*(?:,\d{2})?)\s*(?:EUR|Euro|€)?/gi
 
 // Fläche
-/(\d{2,4}(?:,\d{1,2})?)\s*(?:m²|qm|Quadratmeter)/gi
+/(\d{2,4}(?:,\d{1,2})?)\s*(?:m²|m2|qm|Quadratmeter)/gi
 
-// PLZ + Ort (für Adresse, inkl. mehrteilige Stadtnamen wie "Bad Soden")
-/(\d{5})\s+([A-ZÄÖÜa-zäöüß-]+(?:\s+[A-ZÄÖÜa-zäöüß-]+){0,3})/g
+// Zimmer (NEU)
+/(\d{1,2}(?:,5)?)\s*(?:Zimmer|Zi\.|Räume)/gi
+
+// Stockwerk (NEU)
+/(\d{1,2})\.\s*(?:OG|Obergeschoss|Etage|Stock(?:werk)?)/gi
+// Plus Sonderfall: /(Erdgeschoss|EG)/gi → floor = 0
+
+// PLZ + Ort (inkl. mehrteilige Stadtnamen, stoppt bei Komma/Newline)
+/(\d{5})\s+([A-ZÄÖÜa-zäöüß-]+(?:[\s(\/][A-ZÄÖÜa-zäöüß-]+){0,3})/g
+// "10115 Berlin", "79098 Freiburg im Breisgau", "65843 Sulzbach (Taunus)"
 
 // IBAN
 /DE\d{2}\s?\d{4}\s?\d{4}\s?\d{4}\s?\d{4}\s?\d{2}/g
@@ -172,22 +234,27 @@ Die Extraction-Flows leben **auf den jeweiligen Feature-Seiten** (Immobilien, Fi
 
 ### Extraktions-Strategie
 
-1. `pdfjs-dist` lädt PDF im Browser und extrahiert Text aller Seiten
+1. `pdfjs-dist` lädt PDF im Browser und extrahiert Text (max 20 Seiten)
 2. Regex-Patterns laufen über den Gesamttext
-3. Bei mehreren Treffern: heuristische Priorisierung
-   - "Kaltmiete: 750,00" > ein loses "750,00" im Text
-   - Erster Datumstreffer nach "Mietbeginn" > beliebiges Datum
-4. Vorausgefüllte Felder bekommen einen visuellen Indikator (z.B. blauer Rahmen + kleines Icon)
-5. Nutzer kann jedes Feld überschreiben
+3. Bei mehreren Treffern: kontextbasierte Priorisierung
+   - Keyword-Match > generischer Match ("Kaltmiete: 750" > loses "750 EUR")
+   - Erster Datumstreffer nach "Mietbeginn"/"Vertragsbeginn" > beliebiges Datum
+4. **Snippet-Tracking:** Für jedes extrahierte Feld wird der Quell-Textausschnitt gespeichert (z.B. "Erkannt aus: 'Nettokaltmiete: 750,00 EUR'"). Wird unter dem Feld angezeigt → Nutzer sieht WOHER der Wert stammt.
+5. **Warmmiete-Decomposition:** Wenn sowohl Kaltmiete als auch Warmmiete gefunden → NK = Warmmiete - Kaltmiete automatisch berechnen. Wenn NUR Warmmiete → Kaltmiete-Feld leer lassen mit Hinweis: "Nur Warmmiete erkannt (X€). Bitte Kaltmiete manuell eintragen."
+6. **Auto-Property-Name:** Wenn PLZ + Stadt extrahiert → Bezeichnung automatisch "PLZ Stadt" vorfüllen
+7. **Auto-Angespannter-Wohnungsmarkt:** PLZ/Stadt gegen bekannte Liste prüfen (Berlin, München, Hamburg, Frankfurt, Stuttgart, Köln, Düsseldorf, Leipzig etc.) → Checkbox automatisch setzen
+8. Vorausgefüllte Felder: blauer Rahmen + `aria-description="Aus Dokument erkannt"` + Snippet darunter
+9. Nutzer kann jedes Feld überschreiben
 
 ### Was NICHT extrahiert wird (Phase 1)
 
 - Mieter-Name (zu viele Falsch-Treffer bei Regex)
+- Straßenname (zu variabel: "Musterstr.", "Musterstraße", "Am Mühlenweg 12a")
 - Kündigungsfrist (zu variabel formuliert)
 - Mietvertragstyp (Staffel/Index/regulär)
 - Beschreibungen / Freitext
 
-Diese Felder bleiben leer und der Nutzer füllt sie manuell aus. In Phase 2 (AI) werden auch diese befüllt.
+In Phase 2 (AI) werden auch diese befüllt.
 
 ---
 
@@ -198,50 +265,66 @@ Diese Felder bleiben leer und der Nutzer füllt sie manuell aus. In Phase 2 (AI)
 | Datei | Zweck |
 |-------|-------|
 | `src/lib/pdf-extract.ts` | PDF-Text-Extraktion + Regex-Patterns (pure functions, kein Framework) |
+| `src/lib/__tests__/pdf-extract.test.ts` | Unit Tests für alle Regex-Patterns |
 | `src/components/immobilien/LeaseUploadDialog.tsx` | Mietvertrag-Upload + erweitertes Formular |
 | `src/components/finanzen/InvoiceUploadDialog.tsx` | Rechnung-Upload + vorausgefülltes Expense-Formular |
+| `src/components/shared/ExtractedField.tsx` | Shared Wrapper: blauer Rahmen + Snippet + aria-description |
+| `supabase/migrations/005_extraction_fields.sql` | Neue DB-Felder |
 
 ### Modifizierte Dateien
 
 | Datei | Änderung |
 |-------|----------|
-| `src/app/immobilien/page.tsx` | Zweiten Button "Mietvertrag hochladen" neben "Neue Immobilie" |
-| `src/app/finanzen/page.tsx` | Zweiten Button "Rechnung hochladen" neben "Neue Ausgabe" |
-| `src/app/immobilien/actions.ts` | Neue Action `createFromLease()`: erstellt Property + Unit + Tenant + Document in einem Call |
-| `src/app/finanzen/actions.ts` | Neue Action `createExpenseFromInvoice()`: erstellt Expense + Document in einem Call |
-| `package.json` | `pdfjs-dist` als neue Dependency |
+| `src/app/immobilien/page.tsx` | Zweiten Button "Mietvertrag hochladen" |
+| `src/app/finanzen/page.tsx` | Zweiten Button "Rechnung hochladen" |
+| `src/app/immobilien/actions.ts` | Neue Action `createFromLease()` |
+| `src/app/finanzen/actions.ts` | Neue Action `createExpenseFromInvoice()` |
+| `src/components/dokumente/UploadDialog.tsx` | Hinweis bei Kategorie "Vertrag"/"Rechnung" |
+| `package.json` | `pdfjs-dist` (pinned) + `postinstall`-Script |
 
 ### `pdf-extract.ts` — Interface
 
 ```typescript
 export interface ExtractedLeaseData {
   // Immobilie
-  propertyName?: string;      // Phase 2
-  street?: string;            // Phase 1: nicht extrahierbar, Phase 2: AI
+  propertyName?: string;      // Phase 1: auto aus PLZ+Stadt. Phase 2: AI
+  street?: string;            // Phase 2 only
   zipCode?: string;           // Phase 1: Regex
   city?: string;              // Phase 1: Regex
+  tightHousingMarket?: boolean; // Phase 1: Auto aus PLZ/Stadt-Liste
   // Unit
   unitName?: string;          // Phase 2
   areaSqm?: number;           // Phase 1: Regex
+  rooms?: number;             // Phase 1: Regex (NEU)
+  floor?: number;             // Phase 1: Regex (NEU)
   coldRent?: number;          // Phase 1: Regex
+  warmRent?: number;          // Phase 1: Regex (für NK-Berechnung)
+  utilitiesAdvance?: number;  // Phase 1: Regex oder auto (Warm-Kalt)
+  deposit?: number;           // Phase 1: Regex
   // Mieter
   tenantFirstName?: string;   // Phase 2
   tenantLastName?: string;    // Phase 2
-  contractStart?: string;     // Phase 1: Regex (DD.MM.YYYY) — wird für move_in_date UND contract_start verwendet
-  utilitiesAdvance?: number;  // Phase 1: Regex
-  deposit?: number;           // Phase 1: Regex
+  contractStart?: string;     // Phase 1: Regex (DD.MM.YYYY)
+  contractEnd?: string;       // Phase 2 (befristete Verträge)
+  email?: string;             // Phase 2
+  phone?: string;             // Phase 2
   noticePeriod?: string;      // Phase 2
   leaseType?: string;         // Phase 2 (regular/staffel/index)
   // Meta
-  extractedFields: Set<string>; // Welche Felder wurden extrahiert (für visuellen Indikator)
+  extractedFields: string[];  // Welche Felder extrahiert (JSON-serialisierbar!)
+  snippets: Record<string, string>; // Quell-Textausschnitt pro Feld
 }
 
 export interface ExtractedInvoiceData {
+  title?: string;             // Phase 1: aus Dateiname
   amount?: number;            // Phase 1: Regex
   date?: string;              // Phase 1: Regex (DD.MM.YYYY)
   description?: string;       // Phase 2
+  category?: string;          // Phase 2 (Keyword-Heuristik denkbar)
+  isRecoverable?: boolean;    // Phase 2
   iban?: string;              // Phase 1: Regex
-  extractedFields: Set<string>;
+  extractedFields: string[];
+  snippets: Record<string, string>;
 }
 
 export async function extractTextFromPdf(file: File): Promise<string>;
@@ -249,9 +332,11 @@ export function extractLeaseData(text: string): ExtractedLeaseData;
 export function extractInvoiceData(text: string): ExtractedInvoiceData;
 ```
 
-**Feld-Mapping:** `contractStart` wird in Phase 1 für sowohl `move_in_date` als auch `contract_start` im Tenant verwendet (Annahme: identisch). In Phase 2 können separate Felder extrahiert werden.
-
-Alle Funktionen sind pure (kein State, kein Side-Effect). Unit-testbar. In Phase 2 wird ein `extractLeaseDataWithAI(file: File): Promise<ExtractedLeaseData>` hinzugefügt das dasselbe Interface zurückgibt — die UI ändert sich null.
+**Feld-Mapping:**
+- `contractStart` → `move_in_date` UND `contract_start` (Phase 1 Annahme: identisch). Formular zeigt Hinweis: "Wird auch als Einzugsdatum verwendet."
+- `propertyName` → auto-generiert aus `"{city}, {zipCode}"` wenn extrahiert
+- `unit.status` → wird automatisch auf `"occupied"` gesetzt wenn Tenant erstellt wird
+- `document.title` → auto-generiert aus Dateiname (ohne Extension)
 
 ---
 
@@ -268,15 +353,16 @@ const data = extractLeaseData(text);
 const data = await extractLeaseDataWithAI(file);
 ```
 
-Gleiches `ExtractedLeaseData`-Interface. Die Formulare, Actions und UI bleiben identisch.
+Gleiches Interface. Gleiche Formulare. Gleiche Actions.
 
 ### Zusätzlich in Phase 2
 
-- `ExtractedLeaseData` wird erweitert um: `tenantFirstName`, `tenantLastName`, `noticePeriod`, `leaseType`
-- Confidence-Score pro Feld: `confidence: Record<string, number>`
-- Felder mit `confidence < 0.85` werden orange statt blau markiert
+- Mehr Felder vorausgefüllt (Name, Straße, Kündigungsfrist, Vertragstyp)
+- `confidence: Record<string, number>` pro Feld
+- Felder mit `confidence < 0.85`: orange statt blau markiert
 - Ladebalken: "Dokument wird analysiert..." (3-8 Sekunden)
-- Einmalige DSGVO-Einwilligung beim ersten Mal
+- Einmalige DSGVO-Einwilligung
+- `extractedFields`-State: `"manual" | "extracted" | "extracted-uncertain"` (additive Erweiterung, kein Refactor)
 
 ---
 
@@ -284,34 +370,44 @@ Gleiches `ExtractedLeaseData`-Interface. Die Formulare, Actions und UI bleiben i
 
 | Situation | Verhalten |
 |-----------|----------|
-| **Passwortgeschütztes PDF** | `pdfjs-dist` wirft Error → "Diese PDF-Datei ist geschützt. Bitte entfernen Sie den Passwortschutz und versuchen es erneut." Formular öffnet sich trotzdem (leer). |
-| **Gescanntes PDF (nur Bilder, kein Text)** | `extractTextFromPdf` gibt leeren String zurück → "Keine Textdaten gefunden. Bitte Felder manuell ausfüllen." Formular öffnet sich leer. In Phase 2 übernimmt Claude Vision. |
+| **Passwortgeschütztes PDF** | Spezifischer `PasswordRequired` Error von pdfjs-dist → "Diese PDF-Datei ist passwortgeschützt. Bitte entfernen Sie den Schutz und versuchen es erneut." Formular öffnet sich trotzdem (leer). |
+| **Gescanntes PDF (kein Text)** | `extractTextFromPdf` gibt leeren String → "Wir konnten keine Textdaten in diesem Dokument finden. Bitte füllen Sie die Felder manuell aus. Das Dokument wird trotzdem gespeichert." |
 | **Leeres / korruptes PDF** | Try/catch → "Die Datei konnte nicht gelesen werden. Bitte prüfen Sie die Datei." |
-| **Datei zu groß (>10 MB)** | Client-seitige Prüfung vor Upload → "Datei zu groß (max. 10 MB)." |
-| **Kein PDF (JPG/PNG hochgeladen)** | Upload-Input akzeptiert nur `accept="application/pdf"`. Phase 1 = nur PDF. Phase 2 (Claude Vision) kann auch Bilder. |
-| **PDF sehr groß (>50 Seiten)** | Nur die ersten 20 Seiten extrahieren. Hinweis: "Nur die ersten 20 Seiten wurden analysiert." |
-| **Regex findet nichts** | Formular öffnet sich komplett leer. Kein Fehler — der Nutzer füllt manuell aus. |
+| **Datei zu groß (>10 MB)** | Client-seitig vor Upload → "Datei zu groß (max. 10 MB)." |
+| **Kein PDF** | `accept="application/pdf"` auf Input. Phase 2 erweitert auf Bilder. |
+| **PDF >20 Seiten** | Nur erste 20 Seiten → Hinweis: "Nur die ersten 20 Seiten wurden analysiert." |
+| **Regex findet nichts** | Formular leer + Hinweis: "Keine Daten erkannt. Bitte Felder manuell ausfüllen." |
+| **Partial Creation** | Redirect zur Property-Detail-Seite + persistenter Toast was fehlt |
+| **Storage-Upload fehlgeschlagen** | Entities bleiben bestehen, Toast: "Dokument konnte nicht hochgeladen werden. Sie können es später auf der Dokumente-Seite nachreichen." |
+| **Duplikat-Adresse** | Vor Insert: Check auf gleiche PLZ+Stadt+Straße → Warnung mit Option bestehende zu nutzen |
 
 ---
 
 ## Barrierefreiheit
 
 - Alle Formularfelder: `min-h-[48px]`, `text-base`, `<Label>` mit `htmlFor`
-- Vorausgefüllte Felder: visueller Indikator + `aria-description="Aus Dokument erkannt"`
-- Upload-Button: `min-h-[48px]`, klarer Text, kein Fachjargon
-- Fehlermeldungen: deutsch, verständlich, kein Tech-Sprech
-- Formulare folgen dem PRD-Prinzip "max 3 Aktionen pro Screen" — optionale Felder sind eingeklappt
+- `<ExtractedField>` Wrapper: blauer Rahmen + `aria-description="Aus Dokument erkannt: [snippet]"`
+- Dialog: `max-h-[90vh] overflow-y-auto`, Escape-Key schließt, Focus-Trap
+- Section-Headers sticky beim Scrollen (Immobilie / Wohnung / Mieter)
+- Upload: Drag-and-Drop Zone + klassischer Picker, `min-h-[48px]`, kein Fachjargon
+- Button-Subtexte: "Mietvertrag hochladen" → darunter: "Daten werden automatisch aus dem PDF übernommen"
+- Fehlermeldungen: deutsch, verständlich, inline (nicht Toast — bleibt sichtbar)
+- Optionale Felder eingeklappt (PRD: max 3 Aktionen pro Screen)
+- Bestätigungs-Zusammenfassung vor "Alles anlegen"
 
 ---
 
 ## Nicht im Scope (bewusst)
 
-- Nebenkostenabrechnung-Extraktion (zu komplex für Phase 1, verschiedene Formate)
+- Nebenkostenabrechnung-Extraktion (verschiedene Formate pro Hausverwaltung)
 - Mieterhöhungsschreiben-Import (historische Daten manuell oder Phase 2)
 - Kündigungsschreiben-Erkennung (seltener Use Case)
 - Volltextsuche über Dokumentinhalte (Phase 2/3)
-- OCR für Fotos/Scans (Phase 2 — Claude Vision liest nativ)
-- Batch-Upload (mehrere Dokumente auf einmal)
+- OCR für Fotos/Scans (Phase 2 — Claude Vision)
+- Batch-Upload (mehrere Dokumente auf einmal — aber "Noch einen hochladen?" Flow existiert)
+- Nachtrag-Flow (Mietänderung für bestehende Unit — separates Feature)
+- Re-Extraktion aus bereits hochgeladenen Dokumenten
+- Word/DOCX-Support
 
 ---
 
@@ -324,8 +420,14 @@ Gleiches `ExtractedLeaseData`-Interface. Die Formulare, Actions und UI bleiben i
 | D3 | Optionale Felder eingeklappt | Max 3 Aktionen pro Screen (PRD) |
 | D4 | Gleiches Interface für Phase 1 + 2 | Drop-in Replacement, kein UX-Bruch |
 | D5 | Kein AI in Phase 1 | Null DSGVO-Risiko, null Kosten, null externe Abhängigkeit |
-| D6 | `pdfjs-dist` statt `pdf-parse` | Läuft im Browser, kein Server-Roundtrip für Text-Extraktion |
-| D7 | Vorausgefüllte Felder visuell markiert | Nutzer weiß was die App "geraten" hat vs. was er selbst eingetragen hat |
-| D8 | Eine Server Action für alles (Property+Unit+Tenant+Doc) | Sequenziell mit klarem Error-Messaging bei Teilerfolg. Echte Atomizität via Supabase RPC in Phase 2. |
-| D9 | Upload-Input in Phase 1 nur PDF | Fotos/Scans brauchen OCR → Phase 2 (Claude Vision) |
-| D10 | `extractedFields: Set<string>` im Interface | Saubere Unterscheidung extrahiert vs. manuell für UI-Indikatoren und Phase 2 Confidence |
+| D6 | `pdfjs-dist` Worker in `public/` statt CDN | Vermeidet CSP-Konflikte mit existierenden Security Headers |
+| D7 | Snippet-Anzeige unter extrahierten Feldern | Nutzer sieht woher der Wert stammt → verhindert blinde Bestätigung |
+| D8 | Sequenzielle Erstellung mit klarem Error-Messaging | Kein falsches Atomizitäts-Versprechen. Supabase RPC für Phase 2. |
+| D9 | Phase 1 nur PDF | Fotos/Scans brauchen OCR → Phase 2 (Claude Vision) |
+| D10 | `extractedFields: string[]` statt `Set<string>` | Sets serialisieren nicht zu JSON → bricht Phase 2 Server/Client |
+| D11 | Duplikat-Check vor Property-Erstellung | Verhindert identische Immobilien bei mehrfachem Upload |
+| D12 | Bestehende Immobilie/Unit/Mieter auswählbar | Verhindert Duplikate, unterstützt Mehrfamilienhäuser |
+| D13 | Bestätigungs-Zusammenfassung vor "Alles anlegen" | Senior sieht was passiert bevor er klickt |
+| D14 | Auto-Angespannter-Wohnungsmarkt aus PLZ | Hoher Impact für Mieterhöhungs-Schutzlogik, null Extra-Aufwand für Nutzer |
+| D15 | Storage-Pfade konsistent mit existierenden Patterns | Contracts: `{userId}/contracts/`, Receipts: `{userId}/receipts/` |
+| D16 | `source`-Spalte auf documents | Provenance-Tracking für Phase 2 Debugging + Analytics |
