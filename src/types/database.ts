@@ -83,6 +83,8 @@ export interface Database {
           area_sqm: number | null;
           rooms: number | null;
           current_rent: number | null;
+          utilities_advance: number | null;
+          deposit: number | null;
           status: UnitStatus;
           created_at: string;
           updated_at: string;
@@ -95,6 +97,8 @@ export interface Database {
           area_sqm?: number | null;
           rooms?: number | null;
           current_rent?: number | null;
+          utilities_advance?: number | null;
+          deposit?: number | null;
           status?: UnitStatus;
         };
         Update: {
@@ -103,6 +107,8 @@ export interface Database {
           area_sqm?: number | null;
           rooms?: number | null;
           current_rent?: number | null;
+          utilities_advance?: number | null;
+          deposit?: number | null;
           status?: UnitStatus;
         };
         Relationships: [
@@ -183,6 +189,8 @@ export interface Database {
           file_path: string;
           file_size: number;
           mime_type: string;
+          source: string;
+          extraction_metadata: Record<string, unknown> | null;
           uploaded_at: string;
         };
         Insert: {
@@ -196,6 +204,8 @@ export interface Database {
           file_path: string;
           file_size: number;
           mime_type: string;
+          source?: string;
+          extraction_metadata?: Record<string, unknown> | null;
         };
         Update: {
           category?: DocumentCategory;
@@ -203,6 +213,8 @@ export interface Database {
           file_path?: string;
           file_size?: number;
           mime_type?: string;
+          source?: string;
+          extraction_metadata?: Record<string, unknown> | null;
         };
         Relationships: [
           {
