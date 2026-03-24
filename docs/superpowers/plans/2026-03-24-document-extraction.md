@@ -25,7 +25,8 @@
 | **Create:** `src/components/immobilien/LeaseUploadDialog.tsx` | Lease upload dialog: upload → extract → form → create entities |
 | **Create:** `src/components/finanzen/InvoiceUploadDialog.tsx` | Invoice upload dialog: upload → extract → form → create expense |
 | **Modify:** `src/types/database.ts` | Add 4 new fields to units + documents types |
-| **Modify:** `src/app/immobilien/actions.ts` | Add classifyAndExtractAction(), createFromLease() |
+| **Create:** `src/app/extraction/actions.ts` | Shared extraction action: classifyAndExtractAction() (used by both Immobilien + Finanzen) |
+| **Modify:** `src/app/immobilien/actions.ts` | Add createFromLease() |
 | **Modify:** `src/app/finanzen/actions.ts` | Add createExpenseFromInvoice() |
 | **Modify:** `src/app/immobilien/page.tsx` | Add "Dokument hochladen" button |
 | **Modify:** `src/app/finanzen/page.tsx` | Add "Dokument hochladen" button |
@@ -448,6 +449,32 @@ export function transformToExtractedData(json: Record<string, unknown>): Extract
   sanityNull("deposit", 50, 50000);
   sanityNull("invoiceAmount", 1, 500000);
 
+  // Cross-field validation (H2 Fix — Kalt/Warmmiete Verwechslung)
+  const coldRent = json.coldRent as number | null;
+  const warmRent = json.warmRent as number | null;
+  const utilitiesAdvance = json.utilitiesAdvance as number | null;
+
+  // If coldRent >= warmRent → something is wrong, flag both as uncertain
+  if (coldRent && warmRent && coldRent >= warmRent) {
+    confidence.coldRent = Math.min(confidence.coldRent ?? 1, 0.5);
+    confidence.warmRent = Math.min(confidence.warmRent ?? 1, 0.5);
+  }
+
+  // If coldRent snippet contains "Gesamtmiete"/"Warmmiete"/"Bruttomiete" → likely wrong field
+  const coldSnippet = (snippets.coldRent || "").toLowerCase();
+  if (coldSnippet.includes("gesamtmiete") || coldSnippet.includes("warmmiete") || coldSnippet.includes("bruttomiete")) {
+    confidence.coldRent = Math.min(confidence.coldRent ?? 1, 0.5);
+  }
+
+  // If all three present, check: coldRent + utilitiesAdvance ≈ warmRent (±10%)
+  if (coldRent && warmRent && utilitiesAdvance) {
+    const sum = coldRent + utilitiesAdvance;
+    if (Math.abs(sum - warmRent) > warmRent * 0.1) {
+      confidence.coldRent = Math.min(confidence.coldRent ?? 1, 0.6);
+      confidence.utilitiesAdvance = Math.min(confidence.utilitiesAdvance ?? 1, 0.6);
+    }
+  }
+
   // Auto: tightHousingMarket
   const city = ((json.city as string) || "").toLowerCase();
   const tightHousingMarket = TIGHT_MARKET_CITIES.some((c) => city.includes(c));
@@ -511,10 +538,24 @@ export async function classifyAndExtract(
     setTimeout(() => reject(new Error("TIMEOUT")), 15000)
   );
 
-  const result = await Promise.race([geminiCall, timeoutPromise]);
-  const text = result.response.text();
-  const json = JSON.parse(text);
-  return transformToExtractedData(json);
+  try {
+    const result = await Promise.race([geminiCall, timeoutPromise]);
+    const text = result.response.text();
+    const json = JSON.parse(text);
+    return transformToExtractedData(json);
+  } catch (err) {
+    // Retry once on 429 (rate limit) after 2s
+    if (err instanceof Error && err.message.includes("429")) {
+      await new Promise((r) => setTimeout(r, 2000));
+      const retryResult = await Promise.race([
+        model.generateContent({ contents, generationConfig }),
+        new Promise<never>((_, reject) => setTimeout(() => reject(new Error("TIMEOUT")), 15000)),
+      ]);
+      const json = JSON.parse(retryResult.response.text());
+      return transformToExtractedData(json);
+    }
+    throw err;
+  }
 }
 
 // --- Utilities ---
@@ -576,7 +617,9 @@ export function ExtractedField({
 
   const isUncertain = confidence != null && confidence < 0.85;
   const borderColor = isUncertain ? "border-warning" : "border-primary";
-  const label = isUncertain ? "Unsicher erkannt" : "Aus Dokument erkannt";
+  const label = isUncertain
+    ? "Bitte prüfen — diese Angabe ist möglicherweise nicht korrekt"
+    : "Aus Dokument erkannt";
 
   return (
     <div
@@ -585,8 +628,8 @@ export function ExtractedField({
     >
       {children}
       {snippet && (
-        <p className={`mt-1 text-sm ${isUncertain ? "text-warning" : "text-muted-foreground"}`}>
-          {isUncertain && "⚠ "}Erkannt: &ldquo;{snippet}&rdquo;
+        <p className={`mt-1 text-base ${isUncertain ? "text-warning font-medium" : "text-muted-foreground"}`}>
+          {isUncertain && "⚠ Bitte prüfen: "}Erkannt: &ldquo;{snippet}&rdquo;
         </p>
       )}
     </div>
@@ -865,14 +908,15 @@ git commit -m "feat: add FileUploadZone with drag-drop, camera, quality check"
 
 ## Chunk 3: Server Actions (Tasks 7-8)
 
-### Task 7: Extraction server action (immobilien)
+### Task 7: Shared extraction action + immobilien actions
 
 **Files:**
+- Create: `src/app/extraction/actions.ts`
 - Modify: `src/app/immobilien/actions.ts`
 
-- [ ] **Step 1: Add classifyAndExtractAction to immobilien/actions.ts**
+- [ ] **Step 1: Create shared extraction action at `src/app/extraction/actions.ts`**
 
-Add at the end of the file:
+This lives in a shared location so both Immobilien and Finanzen can import it:
 
 ```typescript
 export async function classifyAndExtractAction(filePath: string, mimeType: string) {
@@ -953,9 +997,45 @@ export async function createFromLease(formData: FormData) {
   let tenantId = formData.get("tenant_id") as string;
   let error: string | undefined;
 
+  // Idempotency check — prevent double-submit
+  if (extractionHash) {
+    const { data: existing } = await supabase
+      .from("documents")
+      .select("id")
+      .eq("owner_id", user.id)
+      .contains("extraction_metadata", { file_hash: extractionHash })
+      .eq("source", "lease_extraction")
+      .limit(1)
+      .maybeSingle();
+    if (existing) {
+      // Already created from this document — redirect to property
+      const { data: doc } = await supabase.from("documents").select("property_id").eq("id", existing.id).single();
+      return { propertyId: doc?.property_id || "", error: "Dieses Dokument wurde bereits verarbeitet." };
+    }
+  }
+
   try {
     // 1. Property
     if (propertyMode === "new") {
+      // Duplicate address check
+      const zipCode = formData.get("zip_code") as string;
+      const city = formData.get("city") as string;
+      const street = formData.get("street") as string;
+      if (zipCode && city) {
+        const { data: dupe } = await supabase
+          .from("properties")
+          .select("id, name")
+          .eq("owner_id", user.id)
+          .eq("zip_code", zipCode)
+          .eq("city", city)
+          .limit(1)
+          .maybeSingle();
+        if (dupe) {
+          // Return info about duplicate — client will show warning
+          return { propertyId: dupe.id, error: `DUPLICATE:${dupe.id}:${dupe.name}` };
+        }
+      }
+
       const { data, error: propErr } = await supabase.from("properties").insert({
         owner_id: user.id,
         name: formData.get("property_name") as string,
@@ -1166,21 +1246,74 @@ This is the largest component. It handles:
 Create `src/components/immobilien/LeaseUploadDialog.tsx` implementing the full dialog per the spec wireframe. The component should:
 
 1. Accept props: `properties: Property[]`, `userId: string`
-2. State management via `useReducer` with states: `idle`, `uploading`, `extracting`, `form`, `creating`
+2. State management via `useReducer` with states: `idle`, `uploading`, `extracting`, `form`, `creating`, `success`
 3. Use `FileUploadZone` for file selection
 4. Upload to Supabase Storage at `{userId}/contracts/{timestamp}-{sanitizedName}`
-5. Call `classifyAndExtractAction(filePath, mimeType)`
-6. If documentType is "rechnung" → show hint "Dies scheint eine Rechnung zu sein. Auf der Finanzen-Seite..."
+5. Call `classifyAndExtractAction(filePath, mimeType)` (imported from `@/app/extraction/actions`)
+6. **Document type routing:**
+   - `"mietvertrag"` → show lease form (default)
+   - `"rechnung"` → show hint: "Dies scheint eine Rechnung zu sein. Auf der Finanzen-Seite können Sie Rechnungen hochladen."
+   - `"sonstiges"` → show: "Dokumenttyp nicht erkannt. Möchten Sie es als Mietvertrag oder Rechnung behandeln?" + zwei Buttons
 7. Populate form with extracted data using `ExtractedField` wrappers
-8. Toggles: New/Existing for property (hidden if 0 properties), unit, tenant
-9. Summary section before "Alles anlegen"
+8. **Toggles: New/Existing:**
+   - Property: hidden if `properties.length === 0`, otherwise radio toggle
+   - Unit: shown only when existing property selected + has units
+   - Tenant: shown only when existing unit selected + has tenant
+   - **Cascade reset:** switching Property to "Neu" → reset Unit+Tenant to "Neu"
+   - **Smart matching:** if extracted address matches existing property → auto-select "Bestehende" + dropdown
+   - **Default when no match:** If AI extraction returns an address that does NOT match any existing property → default to "Neue Immobilie" (H7 Fix)
+   - **Toggle styling (H10):** Use full-width radio buttons with descriptive text, min-h-[56px]:
+     ```
+     (●) Neue Immobilie anlegen
+     ( ) Bestehende Immobilie verwenden → [Dropdown ▾]
+     ```
+     NOT segmented controls or compact toggles. Each option visually distinct (border, background).
+9. **Summary section** before "Alles anlegen":
+   ```
+   "Es werden angelegt:
+    • Immobilie: Musterstraße 5, Berlin
+    • Wohnung: 3. OG links, 65m², 750€ Kaltmiete
+    • Mieter: Max Müller ab 01.03.2024
+    • Dokument: Mietvertrag_Mueller.pdf"
+   ```
 10. Call `createFromLease(formData)` on submit
-11. Handle partial success → redirect + toast
-12. "Noch ein Dokument?" option after success
-13. `DocumentPreview` sidebar on desktop, collapsible on mobile
-14. Escape key, focus trap, max-h-[90vh] overflow-y-auto
-15. All inputs: min-h-[48px], text-base, Label with htmlFor
-16. DSGVO notice on first use (localStorage)
+    - If result contains `DUPLICATE:` → show warning: "Eine Immobilie mit dieser Adresse existiert bereits. Bestehende verwenden?" + Button
+11. Handle partial success → redirect to property page + persistenter Toast mit Details
+12. **"Noch ein Dokument?":** After success, show option with **vorausgewählter Immobilie** (the one just created)
+13. `DocumentPreview` sidebar on desktop (side-by-side), collapsible on mobile
+14. **Abbrechen-Button während AI-Analyse** — sichtbar im "extracting" State, ignoriert Response, resettet Dialog
+15. **Dialog-Schutz während Upload/Extraction:** Escape-Key + Backdrop-Click DEAKTIVIERT während `uploading`/`extracting` States. Nur der explizite "Abbrechen"-Button funktioniert. Nach Extraction (im `form` State): normales Schließen mit Bestätigung "Änderungen verwerfen?" wenn Felder geändert wurden.
+16. Focus trap, `max-h-[90vh] overflow-y-auto`, sticky section headers
+16. All inputs: `min-h-[48px]`, `text-base`, `<Label>` mit `htmlFor`
+17. **Optionale Felder eingeklappt** (default collapsed):
+    Kaution, Vertragsende, E-Mail, Telefon, Kündigungsfrist, Angespannter Wohnungsmarkt
+18. **DSGVO-Notice bei erstem Upload:**
+    ```
+    localStorage key: "immoverwalt_ai_consent"
+    Text: "Ihre Dokumente werden zur automatischen Texterkennung
+           an Google gesendet, um die Daten auszulesen. Die Dokumente
+           werden dort nicht dauerhaft gespeichert."
+    Buttons: [Was bedeutet das?] [Verstanden]
+
+    "Was bedeutet das?" → klappt inline auf:
+      "Wenn Sie ein Dokument hochladen, wird es einmalig an Google
+       übermittelt, um den Text darin zu lesen. Die Ergebnisse werden
+       Ihnen angezeigt und Sie können sie prüfen und korrigieren.
+       Google speichert Ihre Dokumente nicht dauerhaft."
+
+    "Verstanden" → localStorage.setItem("immoverwalt_ai_consent", "true")
+    Nur beim ersten Mal anzeigen.
+    ```
+19. **Error-Message Mapping** (error codes from server → deutsche Meldungen):
+    ```typescript
+    const ERROR_MESSAGES: Record<string, string> = {
+      "NO_API_KEY": "Automatische Erkennung nicht verfügbar.",
+      "RATE_LIMIT": "Tageslimit erreicht. Bitte Felder manuell ausfüllen.",
+      "TIMEOUT": "Analyse hat zu lange gedauert. Bitte Felder manuell ausfüllen.",
+      "429": "Server ist ausgelastet. Bitte Felder manuell ausfüllen.",
+    };
+    // Default: "Dokument konnte nicht analysiert werden. Bitte Felder manuell ausfüllen."
+    ```
 
 This file will be ~400-500 lines. Follow the patterns from `AddExpenseDialog.tsx` for dialog structure and `UploadDialog.tsx` for drag-drop.
 
@@ -1209,12 +1342,17 @@ Simpler than LeaseUploadDialog — only creates one expense record.
 Create `src/components/finanzen/InvoiceUploadDialog.tsx` implementing:
 
 1. Accept props: `properties: Property[]`, `userId: string`
-2. File upload + extraction (reuse same `classifyAndExtractAction` from immobilien actions)
-3. If documentType is "mietvertrag" → hint "Dies scheint ein Mietvertrag zu sein. Auf der Immobilien-Seite..."
-4. Form: title, amount, date, description, category dropdown, property dropdown, umlagefähig toggle
-5. All fields pre-filled from `ExtractedInvoiceData` using `ExtractedField`
-6. Submit via `createExpenseFromInvoice(formData)`
-7. ~200 lines, follow `AddExpenseDialog.tsx` patterns
+2. File upload to Supabase Storage at `{userId}/receipts/{timestamp}-{sanitizedName}`
+3. Call `classifyAndExtractAction` (imported from `@/app/extraction/actions`)
+4. **Document type routing:**
+   - `"rechnung"` → show invoice form (default)
+   - `"mietvertrag"` → hint: "Dies scheint ein Mietvertrag zu sein. Auf der Immobilien-Seite können Sie Mietverträge hochladen."
+   - `"sonstiges"` → same manual choice as LeaseUploadDialog
+5. Form: title, amount, date, description, category dropdown (9 ExpenseCategory values), property dropdown, umlagefähig toggle
+6. All fields pre-filled from `ExtractedInvoiceData` using `ExtractedField`
+7. Submit via `createExpenseFromInvoice(formData)`
+8. Same DSGVO notice, error mapping, cancel button, quality check as LeaseUploadDialog
+9. ~200 lines, follow `AddExpenseDialog.tsx` patterns
 
 - [ ] **Step 2: Build to verify**
 
@@ -1238,19 +1376,35 @@ git commit -m "feat: add InvoiceUploadDialog with AI extraction"
 
 - [ ] **Step 1: Add LeaseUploadDialog to immobilien page**
 
-In `src/app/immobilien/page.tsx`, import and render `LeaseUploadDialog` next to the existing "Neue Immobilie" button. Pass `properties` and `userId` props.
+In `src/app/immobilien/page.tsx`:
+- Import and render `LeaseUploadDialog` next to the existing "Neue Immobilie" button
+- Pass `properties` and `userId` props
+- **H6 Fix: Rewrite empty-state** when `properties.length === 0`:
+  ```
+  Alte Nachricht: "Noch keine Immobilien angelegt."
+  Neue Nachricht:
+    "Laden Sie ein Foto oder PDF Ihres Mietvertrags hoch —
+     die Daten werden automatisch übernommen."
+    [Dokument hochladen] ← PRIMARY (groß, prominent)
+    "Oder manuell eingeben" ← SECONDARY (kleiner Link darunter)
+  ```
+  Der Upload-Button ist der primäre CTA für neue Nutzer.
 
 - [ ] **Step 2: Add InvoiceUploadDialog to finanzen page**
 
 In `src/app/finanzen/page.tsx`, import and render `InvoiceUploadDialog` next to the existing "Neue Ausgabe" button. Pass `properties` and `userId` props.
 
-- [ ] **Step 3: Add hints to UploadDialog**
+- [ ] **Step 3: Add hints to UploadDialog (H3 Fix — hint BEFORE upload, not after)**
 
-In `src/components/dokumente/UploadDialog.tsx`, when the user selects category "contract", show:
+In `src/components/dokumente/UploadDialog.tsx`, when the user selects category "contract" in the dropdown (BEFORE upload/submit), show immediately:
 ```
-"Tipp: Auf der Immobilien-Seite können Sie einen Mietvertrag hochladen und die Daten werden automatisch übernommen."
+"Möchten Sie den Mietvertrag stattdessen auf der Immobilien-Seite hochladen?
+ Dort werden die Daten automatisch erkannt und eine Immobilie angelegt."
+ [Zur Immobilien-Seite] [Hier ohne Erkennung speichern]
 ```
-Same for "invoice" → point to Finanzen page.
+Same for "invoice" → "Möchten Sie die Rechnung auf der Finanzen-Seite hochladen? Dort werden Betrag und Datum automatisch erkannt."
+
+The hint appears ON CATEGORY SELECTION, not after upload. This prevents Heinrich from uploading first and discovering the hint too late.
 
 - [ ] **Step 4: Build to verify**
 
