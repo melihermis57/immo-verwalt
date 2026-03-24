@@ -3,6 +3,7 @@ import { AppShell } from "@/components/layout/AppShell";
 import { FinanceChart } from "@/components/finanzen/FinanceChart";
 import { ExportButton } from "@/components/finanzen/ExportButton";
 import { AddExpenseDialog } from "@/components/finanzen/AddExpenseDialog";
+import { InvoiceUploadDialog } from "@/components/finanzen/InvoiceUploadDialog";
 import { ExpenseList } from "@/components/finanzen/ExpenseList";
 import { ExpenseMonthSelector } from "@/components/finanzen/ExpenseMonthSelector";
 import { getFinanceData } from "@/lib/data/finance";
@@ -48,7 +49,10 @@ export default async function FinanzenPage({
           nonRecoverableTotal={expenseData.nonRecoverableTotal}
         />
 
-        <AddExpenseDialog properties={properties} userId={user?.id ?? ""} />
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <InvoiceUploadDialog properties={properties} userId={user?.id ?? ""} />
+          <AddExpenseDialog properties={properties} userId={user?.id ?? ""} />
+        </div>
 
         <ExpenseList expenses={expenseData.expenses} properties={properties} userId={user?.id ?? ""} />
 

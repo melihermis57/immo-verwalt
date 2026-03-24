@@ -1,12 +1,13 @@
 "use client";
 
 import { useState, useRef, type DragEvent } from "react";
-import { Upload, X, FileUp } from "lucide-react";
+import { Upload, X, FileUp, Info } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { uploadDocumentAction } from "@/app/dokumente/actions";
 import { useToast } from "@/components/shared/Toast";
+import Link from "next/link";
 
 const categories = [
   { value: "contract", label: "Vertrag" },
@@ -39,6 +40,7 @@ export function UploadDialog({
   const [droppedFile, setDroppedFile] = useState<File | null>(null);
   const [dragging, setDragging] = useState(false);
   const [selectedPropertyId, setSelectedPropertyId] = useState("");
+  const [selectedCategory, setSelectedCategory] = useState("contract");
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { showToast } = useToast();
 
@@ -91,6 +93,7 @@ export function UploadDialog({
     setDroppedFile(null);
     setError("");
     setSelectedPropertyId("");
+    setSelectedCategory("contract");
     setDragging(false);
   }
 
@@ -209,6 +212,8 @@ export function UploadDialog({
                 <select
                   id="doc-category"
                   name="category"
+                  value={selectedCategory}
+                  onChange={(e) => setSelectedCategory(e.target.value)}
                   className="flex min-h-[48px] w-full rounded-lg border border-input bg-background px-3 py-2 text-base"
                   required
                 >
@@ -275,6 +280,33 @@ export function UploadDialog({
               )}
 
               {error && <p className="text-urgent">{error}</p>}
+
+              {selectedCategory === "contract" && (
+                <div className="flex gap-2 rounded-lg border border-primary/30 bg-primary/5 p-3">
+                  <Info className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
+                  <p className="text-base">
+                    Möchten Sie den Mietvertrag stattdessen auf der{" "}
+                    <Link href="/immobilien" className="font-semibold text-primary underline">
+                      Immobilien-Seite
+                    </Link>{" "}
+                    hochladen? Dort werden die Daten automatisch erkannt und eine Immobilie angelegt.
+                  </p>
+                </div>
+              )}
+
+              {selectedCategory === "invoice" && (
+                <div className="flex gap-2 rounded-lg border border-primary/30 bg-primary/5 p-3">
+                  <Info className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
+                  <p className="text-base">
+                    Möchten Sie die Rechnung auf der{" "}
+                    <Link href="/finanzen" className="font-semibold text-primary underline">
+                      Finanzen-Seite
+                    </Link>{" "}
+                    hochladen? Dort werden Betrag und Datum automatisch erkannt.
+                  </p>
+                </div>
+              )}
+
               <Button
                 type="submit"
                 className="w-full min-h-[48px]"
