@@ -171,3 +171,58 @@ export async function removeReceipt(expenseId: string) {
   if (error) throw error;
   revalidatePath("/finanzen");
 }
+
+export async function createExpenseFromInvoice(formData: FormData) {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) throw new Error("Not authenticated");
+
+  const filePath = formData.get("file_path") as string;
+  const fileName = formData.get("file_name") as string;
+  const title = formData.get("title") as string;
+  const amount = Number(formData.get("amount"));
+  const expenseDate = formData.get("expense_date") as string;
+  const category = formData.get("category") as ExpenseCategory;
+  const propertyId = formData.get("property_id") as string || null;
+  const notes = formData.get("description") as string || null;
+  const isRecoverable = formData.get("is_recoverable") === "on";
+
+  if (!title || !amount || !expenseDate || !category) {
+    throw new Error("Bitte alle Pflichtfelder ausfüllen.");
+  }
+
+  // Validate category
+  if (!validCategories.includes(category)) {
+    throw new Error("Ungültige Kategorie.");
+  }
+
+  // 1. Create expense with receipt_path
+  const { error: expErr } = await supabase.from("expenses").insert({
+    owner_id: user.id,
+    property_id: propertyId,
+    title,
+    amount,
+    expense_date: expenseDate,
+    category,
+    notes,
+    is_recoverable: isRecoverable,
+    receipt_path: filePath || null,
+  });
+  if (expErr) throw expErr;
+
+  // 2. Create document record so the file is also visible on the Dokumente page
+  if (filePath) {
+    await supabase.from("documents").insert({
+      owner_id: user.id,
+      property_id: propertyId,
+      category: "invoice",
+      title: fileName?.replace(/\.[^.]+$/, "") || title,
+      file_path: filePath,
+      file_size: 0,
+      mime_type: "application/pdf",
+      source: "invoice_extraction",
+    });
+  }
+
+  revalidatePath("/finanzen");
+}
