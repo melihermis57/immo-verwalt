@@ -7,8 +7,8 @@ type TextSize = "normal" | "large" | "extra-large";
 
 const OPTIONS: { value: TextSize; label: string; preview: string }[] = [
   { value: "normal", label: "Normal", preview: "1.125rem" },
-  { value: "large", label: "Gro\u00df", preview: "1.25rem" },
-  { value: "extra-large", label: "Sehr Gro\u00df", preview: "1.375rem" },
+  { value: "large", label: "Groß", preview: "1.25rem" },
+  { value: "extra-large", label: "Sehr Groß", preview: "1.375rem" },
 ];
 
 const SIZES: Record<TextSize, string> = {
@@ -37,7 +37,7 @@ export function TextSizeSelector() {
     <div className="rounded-2xl border-[1.5px] border-border bg-card p-5">
       <div className="mb-4 flex items-center gap-3">
         <Type className="h-5 w-5 text-muted-foreground" />
-        <h3 className="text-[1.1rem] font-semibold">Schriftgr\u00f6\u00dfe</h3>
+        <h3 className="text-[1.1rem] font-semibold">Schriftgröße</h3>
       </div>
 
       <div className="grid grid-cols-3 gap-3">
