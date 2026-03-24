@@ -2,6 +2,7 @@ import { AppShell } from "@/components/layout/AppShell";
 import { LogoutButton } from "@/components/auth/LogoutButton";
 import { createClient } from "@/lib/supabase/server";
 import { User, Mail, Calendar } from "lucide-react";
+import { TextSizeSelector } from "@/components/einstellungen/TextSizeSelector";
 
 export default async function EinstellungenPage() {
   const supabase = await createClient();
@@ -66,6 +67,9 @@ export default async function EinstellungenPage() {
             </div>
           </div>
         </div>
+
+        {/* Text Size */}
+        <TextSizeSelector />
 
         {/* App Info */}
         <div className="rounded-2xl border-[1.5px] border-border bg-card p-5">
