@@ -4,7 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { Building2, Home, Upload } from "lucide-react";
 import Link from "next/link";
 import { PropertyFormDialog } from "@/components/immobilien/PropertyFormDialog";
-import { LeaseUploadDialog } from "@/components/immobilien/LeaseUploadDialog";
+import { SmartUploadDialog } from "@/components/shared/SmartUploadDialog";
 
 export default async function ImmobilienPage() {
   const supabase = await createClient();
@@ -15,7 +15,7 @@ export default async function ImmobilienPage() {
     <AppShell title="Immobilien">
       <div className="space-y-4">
         <div className="flex flex-col gap-2 sm:flex-row">
-          <LeaseUploadDialog properties={properties} userId={user?.id || ""} />
+          <SmartUploadDialog properties={properties} userId={user?.id || ""} />
           <PropertyFormDialog />
         </div>
 
@@ -27,7 +27,7 @@ export default async function ImmobilienPage() {
               Laden Sie ein Foto oder PDF Ihres Mietvertrags hoch &mdash; die Daten werden automatisch übernommen.
             </p>
             <div className="flex flex-col items-center gap-3">
-              <LeaseUploadDialog properties={properties} userId={user?.id || ""} />
+              <SmartUploadDialog properties={properties} userId={user?.id || ""} />
               <p className="text-base text-muted-foreground">
                 Oder manuell eingeben:
               </p>
