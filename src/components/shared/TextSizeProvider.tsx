@@ -4,11 +4,10 @@ import { useEffect } from "react";
 
 const SIZES: Record<string, string> = {
   normal: "1.125rem",       // 18px (current default)
-  large: "1.25rem",         // 20px
-  "extra-large": "1.375rem", // 22px
+  large: "1.375rem",        // 22px
 };
 
-export type TextSize = "normal" | "large" | "extra-large";
+export type TextSize = "normal" | "large";
 
 export function TextSizeProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {

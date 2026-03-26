@@ -3,18 +3,16 @@
 import { useState, useEffect } from "react";
 import { Type } from "lucide-react";
 
-type TextSize = "normal" | "large" | "extra-large";
+type TextSize = "normal" | "large";
 
 const OPTIONS: { value: TextSize; label: string; preview: string }[] = [
   { value: "normal", label: "Normal", preview: "1.125rem" },
-  { value: "large", label: "Groß", preview: "1.25rem" },
-  { value: "extra-large", label: "Sehr Groß", preview: "1.375rem" },
+  { value: "large", label: "Groß", preview: "1.375rem" },
 ];
 
 const SIZES: Record<TextSize, string> = {
   normal: "1.125rem",
-  large: "1.25rem",
-  "extra-large": "1.375rem",
+  large: "1.375rem",
 };
 
 export function TextSizeSelector() {
@@ -40,7 +38,7 @@ export function TextSizeSelector() {
         <h3 className="text-[1.1rem] font-semibold">Schriftgröße</h3>
       </div>
 
-      <div className="grid grid-cols-3 gap-3">
+      <div className="grid grid-cols-2 gap-3">
         {OPTIONS.map((opt) => {
           const isActive = active === opt.value;
           return (
